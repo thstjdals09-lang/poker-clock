@@ -32,10 +32,11 @@ export default function GuestLayout() {
             <BrandLogo />
             {custom && <span className="hidden min-w-0 truncate border-l-2 border-ink-600 pl-3 text-sm font-bold text-ink-100 md:block">{name}</span>}
           </Link>
-          {/* 좁은 화면에서는 로고가 첫 화면으로 가는 버튼을 겸한다 */}
           <div className="flex flex-none items-center gap-2">
-            <nav className="hidden items-center gap-1 sm:flex" aria-label="메뉴">
-              <NavLink to="/" end className={link}>전체 매장</NavLink>
+            <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="메뉴">
+              {/* 좁은 화면에서는 로고가 첫 화면으로 가는 버튼을 겸한다 */}
+              <NavLink to="/" end className={(s) => cx(link(s), 'hidden sm:block')}>전체 매장</NavLink>
+              <NavLink to="/schedule" className={link}>일정</NavLink>
             </nav>
             <ThemeToggle />
           </div>

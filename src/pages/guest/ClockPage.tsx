@@ -7,6 +7,8 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { AlertSoundButton } from '../../components/AlertSoundButton'
 import { BreakVideo } from '../../components/BreakVideo'
 import { ClockFace } from '../../components/ClockFace'
+import { GameInfo } from '../../components/GameInfo'
+import { PlayIcon } from '../../components/icons'
 import { LiveNote } from '../../components/status'
 import { Loading, cx } from '../../components/ui'
 import { pickBreakVideo, sanitizeBreakVideo } from '../../data/break-video'
@@ -76,6 +78,7 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
   // TV·전체 화면에서는 클락만 보인다. 그 밖에는 돌아가기 줄을 클락 위에 따로 둔다 (클락을 가리지 않게).
   const bare = tv || fullscreen.active
   const canPlay = bv.video !== null && !bv.playing
+  const [info, setInfo] = useState(false)
 
   // 창으로 여러 개 띄웠을 때 작업 표시줄에서 어느 게임인지 알 수 있게 창 제목을 게임 이름으로 바꾼다
   const title = `${clockTitle(clock)} · ${clock.store.name}`
@@ -95,7 +98,8 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
           <Link to="/" className={barButton}>‹ 전체 매장</Link>
           <Link to={`/s/${clock.store.slug}`} className={cx(barButton, 'min-w-0 truncate')}>{clock.store.name}</Link>
           <span className="flex-1" />
-          {canPlay && <button type="button" className={cx(barButton, 'whitespace-nowrap text-gold-300')} onClick={bv.play} data-testid="break-video-open">▶ 브레이크 영상</button>}
+          <button type="button" className={cx(barButton, 'whitespace-nowrap')} onClick={() => setInfo(true)} data-testid="game-info-open">게임 정보</button>
+          {canPlay && <button type="button" className={cx(barButton, 'whitespace-nowrap text-gold-300')} onClick={bv.play} data-testid="break-video-open"><PlayIcon /> 브레이크 영상</button>}
           <AlertSoundButton className={cx(barButton, 'whitespace-nowrap')} />
           {fullscreen.supported && <button type="button" className={cx(barButton, 'whitespace-nowrap')} onClick={fullscreen.toggle}>전체 화면</button>}
         </header>
@@ -107,7 +111,7 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
       {bare && (
         <div className={cx('absolute right-0 bottom-0 flex flex-wrap justify-end gap-2 p-3 transition-opacity duration-300', idle ? 'pointer-events-none opacity-0' : 'opacity-100')}>
           <AlertSoundButton className={overlayButton} />
-          {canPlay && <button type="button" className={overlayButton} onClick={bv.play} data-testid="break-video-open">▶ 브레이크 영상</button>}
+          {canPlay && <button type="button" className={overlayButton} onClick={bv.play} data-testid="break-video-open"><PlayIcon /> 브레이크 영상</button>}
           {fullscreen.supported && (
             <button type="button" className={overlayButton} onClick={fullscreen.toggle}>
               {fullscreen.active ? '전체 화면 끝내기' : '전체 화면'}
@@ -119,6 +123,7 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
         {bv.note && <p className="rounded-lg bg-black/75 px-3 py-2 text-sm text-amber-200" role="status" data-testid="break-video-note">{bv.note}</p>}
         <LiveNote live={live} error={error} className="bg-black/70" />
       </div>
+      {info && !bare && <GameInfo clock={clock} onClose={() => setInfo(false)} />}
     </Frame>
   )
 }

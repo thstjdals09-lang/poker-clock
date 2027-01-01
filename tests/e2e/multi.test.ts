@@ -371,7 +371,7 @@ describe('손님 화면에는 멀티뷰가 없다', () => {
     await page.getByTestId('store-card').filter({ hasText: 'multi 매장' }).getByTestId('clock-row').first().waitFor({ timeout: 8000 })
     expect(await page.getByText(/멀티뷰|창으로 띄우기|창으로 열기/).count()).toBe(0)
     expect(await page.locator('[data-testid="lobby-open-windows"], [data-testid="store-open-windows"], [data-testid="multi-open"], input[type="checkbox"]').count()).toBe(0)
-    expect(await page.locator('nav[aria-label="메뉴"] a').allInnerTexts()).toEqual(['전체 매장'])
+    expect(await page.locator('nav[aria-label="메뉴"] a').allInnerTexts()).toEqual(['전체 매장', '일정'])
 
     await page.goto(appUrl(`/s/${store.slug}`))
     await page.getByTestId('store-games').getByTestId('clock-row').first().waitFor({ timeout: 8000 })

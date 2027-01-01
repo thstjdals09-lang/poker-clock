@@ -1,7 +1,7 @@
 // 공통 화면 부품. 운영 화면과 손님 화면이 함께 쓴다.
 import {
   createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
-  type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
+  type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 import { messageOf } from '../lib/api'
 import { CatSticker, Star } from './Brand'
@@ -133,8 +133,8 @@ export function Toggle({ checked, onChange, label, hint, disabled }: {
 }
 
 // ── 묶음·안내 ───────────────────────────────────────────────────────────
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx('oh-card', className)}>{children}</section>
+export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & Omit<HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
+  return <section className={cx('oh-card', className)} {...rest}>{children}</section>
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {

@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { deriveClock, publicStatus, type ClockState, type ClockView, type PublicStatus } from '../engine/clock'
+import { derivePrize, sanitizePayouts, type PrizeView } from '../engine/prize'
 import { deriveRegistration, type RegView } from '../engine/registration'
 import { messageOf } from '../lib/api'
 import { listenTopic } from '../lib/realtime-hub'
@@ -158,4 +159,23 @@ export function useQuery<T>(
   }, [client, topic, tables, key, reload])
 
   return { data: state.key === key ? state.data : undefined, error: state.error, loading: state.loading, reload }
+}
+
+/** 이 클락(게임)의 남은 인원·평균 스택·프라이즈 풀·오버레이 */
+export function prizeOf(clock: ClockData): PrizeView {
+  return derivePrize({
+    entries: clock.entries, busts: clock.busts ?? 0, addons: clock.addons ?? 0,
+    starting_chips: clock.starting_chips, addon_chips: clock.addon_chips ?? null,
+    buy_in: clock.buy_in ?? null, addon_price: clock.addon_price ?? null, guarantee: clock.guarantee ?? null,
+    prize_unit: clock.prize_unit ?? '', payouts: sanitizePayouts(clock.payouts),
+  })
+}
+
+export function usePrize(clock: ClockData): PrizeView {
+  return useMemo(
+    () => prizeOf(clock),
+    // 숫자 몇 개만 본다 (클락 객체는 상태가 바뀔 때마다 새로 만들어진다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [clock.entries, clock.busts, clock.addons, clock.starting_chips, clock.addon_chips, clock.buy_in, clock.addon_price, clock.guarantee, clock.prize_unit, JSON.stringify(clock.payouts ?? [])],
+  )
 }

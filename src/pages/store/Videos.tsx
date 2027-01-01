@@ -1,4 +1,5 @@
 // 브레이크 영상 관리: 유튜브 주소로 등록하거나 파일을 올린다. 어느 게임·어느 브레이크에 틀지는 토너먼트 설정과 스트럭쳐에서 정한다.
+import { PlayIcon } from '../../components/icons'
 import { useEffect, useRef, useState } from 'react'
 import { useMyStore } from '../../auth/AuthProvider'
 import { Badge, Button, EmptyState, ErrorNote, Field, Input, Loading, Modal, PageHeader, Textarea, Toggle, useAction, useFeedback } from '../../components/ui'
@@ -341,7 +342,7 @@ export default function Videos() {
             <li key={v.id} className={`flex flex-col gap-3 oh-card p-3 ${v.is_enabled ? '' : 'opacity-70'}`} data-testid="video-card">
               <button type="button" className="group relative block" onClick={() => setPreview(v)} aria-label={`${v.title} 미리 보기`}>
                 <Thumb video={v} />
-                <span data-theme="dark" className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/0 text-3xl text-white/0 transition group-hover:bg-black/45 group-hover:text-white">▶</span>
+                <span data-theme="dark" className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/0 text-3xl text-white/0 transition group-hover:bg-black/45 group-hover:text-white"><PlayIcon /></span>
               </button>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-white" title={v.title}>{v.title}</p>

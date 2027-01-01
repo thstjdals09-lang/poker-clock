@@ -1,4 +1,5 @@
 // 손님: 매장 한 곳. 매장 안내 정보, 지금 열린 게임, 이벤트·홍보물.
+import { FavoriteButton } from '../../components/Favorite'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
@@ -101,7 +102,10 @@ export default function StorePage() {
       <header className="mt-3 mb-6 flex flex-wrap items-start gap-4">
         <StoreLogo store={store} className="size-16 text-2xl sm:size-20" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl leading-tight font-black tracking-tight break-words text-white sm:text-4xl">{store.name}</h1>
+          <div className="flex items-start gap-3">
+            <h1 className="min-w-0 text-2xl leading-tight font-black tracking-tight break-words text-white sm:text-4xl">{store.name}</h1>
+            <FavoriteButton storeId={store.id} storeName={store.name} className="mt-0.5" />
+          </div>
           {store.description && <p className="mt-1.5 text-sm leading-relaxed break-words whitespace-pre-line text-ink-200" data-testid="store-description">{store.description}</p>}
         </div>
         <LiveNote live={feed.live} error={feed.error} />

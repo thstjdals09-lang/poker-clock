@@ -304,3 +304,13 @@ body::before {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* 그림 한 장만 인쇄하기 (QR 포스터, 스트럭쳐 표). src/lib/sheet.ts 의 printCanvas 가 쓴다 */
+.oh-print-sheet { display: none; }
+@media print {
+  body.oh-printing > #root { display: none !important; }
+  body.oh-printing { background: #fff !important; }
+  body.oh-printing > .oh-print-sheet { display: block; }
+  body.oh-printing > .oh-print-sheet img { display: block; width: 100%; max-height: 100vh; object-fit: contain; }
+  @page { margin: 8mm; }
+}

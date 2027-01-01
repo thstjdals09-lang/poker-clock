@@ -331,7 +331,8 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
             <Toggle checked={config.showNext} onChange={(v) => set('showNext', v)} label="다음 레벨" />
             <Toggle checked={config.showNextBreak} onChange={(v) => set('showNextBreak', v)} label="다음 브레이크까지" />
             <Toggle checked={config.showReg} onChange={(v) => set('showReg', v)} label="레지 마감까지" hint="게임에 레지 마감 레벨을 정했을 때만 나옵니다." />
-            <Toggle checked={config.showInfo} onChange={(v) => set('showInfo', v)} label="참가 인원·시작 칩" />
+            <Toggle checked={config.showInfo} onChange={(v) => set('showInfo', v)} label="인원·칩 (엔트리, 남은 인원, 평균 스택)" />
+            <Toggle checked={config.showPrize} onChange={(v) => set('showPrize', v)} label="프라이즈·입상 금액" hint="게임에 바이인이나 개런티를 넣었을 때만 나옵니다." />
             <Toggle checked={config.showWallClock} onChange={(v) => set('showWallClock', v)} label="현재 시각" />
             <Toggle checked={config.showAlerts} onChange={(v) => set('showAlerts', v)} label="알림 띠" hint="레벨이 바뀌거나 브레이크가 시작·종료될 때 화면 위에 잠깐 보여 줍니다." />
           </Section>

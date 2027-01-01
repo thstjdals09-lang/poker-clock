@@ -9,7 +9,22 @@
     <meta name="application-name" content="OVERLAY HUNTER" />
     <meta name="apple-mobile-web-app-title" content="OVERLAY HUNTER" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="description" content="OVERLAY HUNTER — 홀덤 매장의 오늘의 게임, 이벤트, 매장 정보를 한 곳에서" />
+    <meta name="description" content="OVERLAY HUNTER — 홀덤 매장의 오늘의 게임, 일정, 이벤트, 매장 정보를 한 곳에서" />
+    <!-- 홈 화면에 앱처럼 설치 -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- 링크를 보냈을 때의 미리보기 (카카오톡·메신저). 주소는 빌드할 때 넣는다 (vite.config.ts) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OVERLAY HUNTER" />
+    <meta property="og:title" content="OVERLAY HUNTER · 홀덤 매장과 오늘의 게임" />
+    <meta property="og:description" content="어느 매장에서 어떤 게임이 열리는지, 일정·프라이즈·이벤트·매장 정보를 한 곳에서" />
+    <meta property="og:image" content="%SITE_URL%og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>OVERLAY HUNTER</title>
     <script>
       // 화면이 그려지기 전에 다크·라이트 모드를 정한다 (src/lib/theme.ts 와 같은 규칙)

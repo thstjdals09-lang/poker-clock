@@ -118,6 +118,8 @@ export interface DesignConfig {
   /** 레지 마감까지 남은 시간 (게임에 레지 마감 레벨을 정했을 때) */
   showReg: boolean
   showInfo: boolean
+  /** 프라이즈 풀·개런티와 입상 금액 (게임에 바이인이나 개런티를 넣었을 때) */
+  showPrize: boolean
   showProgress: boolean
   showWallClock: boolean
   /** 레벨이 바뀌거나 브레이크가 시작·종료될 때 화면 위에 알림 띠를 잠깐 보여 준다 */
@@ -162,6 +164,7 @@ const BASE: DesignConfig = {
   showNextBreak: true,
   showReg: true,
   showInfo: true,
+  showPrize: true,
   showProgress: true,
   showWallClock: false,
   showAlerts: true,
@@ -314,6 +317,7 @@ export function sanitizeDesign(raw: unknown): DesignConfig {
     showNextBreak: bool(r.showNextBreak, d.showNextBreak),
     showReg: bool(r.showReg, d.showReg),
     showInfo: bool(r.showInfo, d.showInfo),
+    showPrize: bool(r.showPrize, d.showPrize),
     showProgress: bool(r.showProgress, d.showProgress),
     showWallClock: bool(r.showWallClock, d.showWallClock),
     showAlerts: bool(r.showAlerts, d.showAlerts),

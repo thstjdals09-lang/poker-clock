@@ -2,10 +2,11 @@
 // 남은 시간은 서버가 준 상태와 서버 시각으로 매번 계산한다 (useClockView).
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { alertSnapshot, detectAlert, type AlertSnapshot, type ClockAlert } from '../data/alerts'
-import { useClockView, useRegistration, useServerSecond } from '../data/hooks'
+import { useClockView, usePrize, useRegistration, useServerSecond } from '../data/hooks'
 import type { ClockData } from '../data/types'
 import { FONTS, contrastOn, isRowLayout, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
 import { formatChips, formatClock, type ClockView, type LevelSegment } from '../engine/clock'
+import { formatPrizeShort } from '../engine/prize'
 import type { RegView } from '../engine/registration'
 import { playAlertSound } from '../lib/alert-sound'
 import { assetUrl } from '../lib/supabase'
@@ -209,6 +210,7 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   const s = describe(clock, v, d)
   const showMedia = Boolean(media) && s.isBreak && s.state !== 'finished'
   const reg = useRegistration(clock, v)
+  const prize = usePrize(clock)
   const alert = useClockAlert(clock.id, v, reg, alerts && d.showAlerts)
   const alertColor = !alert ? d.accentColor
     : alert.kind === 'last_level' || alert.kind === 'reg_close' ? d.warnColor : alert.kind === 'level' ? d.accentColor : d.breakColor
@@ -266,8 +268,8 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   const bgImage = assetUrl('images', d.bgImage)
   const logo = d.showLogo ? assetUrl('images', clock.logo_path) ?? assetUrl('images', clock.store.logo_path) : null
   const next = v.nextLevel
-  // 아랫줄: 다음 레벨 · 다음 브레이크까지 · 레지 마감까지 · 참가 인원 · 시작 칩
-  const foot: { cap: string; value: string; id?: string; off?: boolean }[] = []
+  // 아랫줄: 다음 레벨 · 다음 브레이크까지 · 레지 마감까지 · 인원 · 평균 스택(또는 시작 칩) · 프라이즈 · 입상 금액
+  const foot: { cap: string; value: string; id?: string; off?: boolean; wide?: boolean }[] = []
   if (s.state !== 'finished') {
     if (d.showNext && !s.isBreak) {
       foot.push({ cap: 'NEXT LEVEL', value: next ? `${blindsText(next)}${next.ante > 0 ? ` (${formatChips(next.ante)})` : ''}` : '—' })
@@ -275,8 +277,25 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
     if (d.showNextBreak && !s.isBreak) foot.push({ cap: 'NEXT BREAK', value: v.nextBreak ? formatClock(v.nextBreak.inMs) : '—' })
     // 작은 칸(멀티뷰)은 아랫줄이 없어 블라인드 아래 한 줄로 따로 보여 준다
     if (regCell && !compact) foot.push({ cap: regCell.cap, value: regCell.value, id: 'reg', off: regCell.closed })
-    if (d.showInfo && clock.entries !== null) foot.push({ cap: 'ENTRIES', value: formatChips(clock.entries) })
-    if (d.showInfo && clock.starting_chips !== null) foot.push({ cap: 'STARTING CHIPS', value: formatChips(clock.starting_chips) })
+    if (d.showInfo && prize.entries !== null) {
+      // 탈락을 입력하기 시작하면 남은 인원을 함께 보여 준다
+      foot.push(prize.tracking
+        ? { cap: 'PLAYERS', value: `${formatChips(prize.left ?? 0)} / ${formatChips(prize.entries)}`, id: 'players' }
+        : { cap: 'ENTRIES', value: formatChips(prize.entries), id: 'players' })
+    }
+    if (d.showInfo && prize.avgStack !== null && (prize.tracking || clock.addons > 0) && s.state !== 'scheduled') {
+      foot.push({ cap: 'AVG STACK', value: formatChips(prize.avgStack), id: 'avg' })
+    } else if (d.showInfo && clock.starting_chips !== null) {
+      foot.push({ cap: 'STARTING CHIPS', value: formatChips(clock.starting_chips), id: 'chips' })
+    }
+  }
+  if (d.showPrize && prize.pool !== null) {
+    foot.push({ cap: prize.overlay > 0 || prize.collected === null ? 'GTD' : 'PRIZE POOL', value: formatPrizeShort(prize.pool, prize.unit), id: 'pool' })
+    // 입상 금액은 앞의 세 자리까지 (전체 표는 손님 화면의 게임 정보에 있다)
+    if (prize.places.length > 0) {
+      const top = prize.places.slice(0, 3).map((p) => `${p.place}. ${formatPrizeShort(p.amount)}`).join(' · ')
+      foot.push({ cap: prize.places.length > 3 ? `PAYOUTS · ${prize.places.length} PLACES` : 'PAYOUTS', value: top, id: 'payouts', wide: true })
+    }
   }
 
   const timerNode =
@@ -395,7 +414,7 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
         {!showMedia && foot.length > 0 && (
           <div className="face-foot">
             {foot.map((item) => (
-              <div className="face-cell" key={item.id ?? item.cap} data-testid={item.id === 'reg' ? 'face-reg' : undefined} data-closed={item.id === 'reg' ? (item.off ? '1' : '0') : undefined}>
+              <div className="face-cell" key={item.id ?? item.cap} data-testid={item.id ? `face-${item.id}` : undefined} data-wide={item.wide ? '1' : undefined} data-closed={item.id === 'reg' ? (item.off ? '1' : '0') : undefined}>
                 <span>{item.cap}</span>
                 <b>{item.value}</b>
               </div>

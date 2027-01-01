@@ -1,6 +1,7 @@
 // 브레이크 영상 한 편을 재생한다 (유튜브 또는 올린 파일).
 // 클락과는 완전히 따로 돈다: 영상이 멈추거나 실패해도 클락의 시간 계산에는 영향이 없다.
 // 자동 재생은 브라우저가 소리 없이만 허용하는 경우가 많다. 그래서 소리 없이 시작하고 "소리 켜기" 버튼을 둔다.
+import { PlayIcon, SoundIcon, SoundOffIcon } from './icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { youtubeThumb } from '../data/break-video'
 import type { VideoInfo } from '../data/types'
@@ -277,13 +278,13 @@ export function BreakVideo({ video, loop, sound, controls, onEnded, onFailed, on
           className="absolute inset-0 flex items-center justify-center bg-black/55 text-white"
           data-testid="break-video-play"
         >
-          <span className="rounded-full bg-white/15 px-8 py-4 text-xl font-bold backdrop-blur">▶ 영상 재생</span>
+          <span className="rounded-full bg-white/15 px-8 py-4 text-xl font-bold backdrop-blur"><PlayIcon /> 영상 재생</span>
         </button>
       )}
 
       <div className={cx('absolute top-0 right-0 flex flex-wrap justify-end gap-2 p-3 transition-opacity duration-300', controls || needsTap ? 'opacity-100' : 'pointer-events-none opacity-0')}>
         <button type="button" className={button} onClick={() => player.current?.setMuted(!muted)} data-testid="break-video-sound">
-          {muted ? '🔇 소리 켜기' : '🔊 소리 끄기'}
+          {muted ? <><SoundOffIcon /> 소리 켜기</> : <><SoundIcon /> 소리 끄기</>}
         </button>
         {canFull && <button type="button" className={button} onClick={toggleFull}>{full ? '영상 작게' : '영상 크게'}</button>}
         <button type="button" className={button} onClick={onClose} data-testid="break-video-close">영상 닫기</button>

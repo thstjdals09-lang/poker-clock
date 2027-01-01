@@ -8,7 +8,7 @@ const PUBLIC_FUNCTIONS = ['public_clock_states', 'public_clocks', 'public_config
 const AUTHENTICATED_FUNCTIONS = [
   'add_clock', 'admin_clocks', 'admin_create_store', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
   'admin_update_store', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
-  'group_command', 'my_context', 'my_storage_usage', 'rotate_display_key', 'save_structure', 'store_clock', 'store_clocks', 'store_pulse', 'update_my_profile',
+  'group_command', 'my_context', 'my_storage_usage', 'rotate_display_key', 'save_structure', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count', 'update_my_profile',
 ]
 
 describe('테이블 권한', () => {

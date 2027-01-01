@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMyStore } from '../../auth/AuthProvider'
-import { Badge, Button, Card, ErrorNote, Field, Input, Loading, PageHeader, Select, Textarea, Toggle, useAction, useFeedback } from '../../components/ui'
+import { Badge, Button, Card, ErrorNote, Field, Input, Loading, PageHeader, Select, Textarea, Toggle, cx, useAction, useFeedback } from '../../components/ui'
 import { BREAK_VIDEO_MAX, BREAK_VIDEO_MODES, BREAK_VIDEO_MODE_LABEL, sanitizeBreakVideo, type BreakVideoMode } from '../../data/break-video'
 import { applyStructure } from '../../data/commands'
 import { useQuery } from '../../data/hooks'
+import { payoutPreset, placeLabel, sanitizePayouts } from '../../engine/prize'
 import {
   combineDateTime, formatDuration, loadDesigns, loadStructures, loadTournament, loadVideos, removeImage, splitDateTime, uploadImage,
   type DesignRow, type TournamentRow, type VideoRow,
@@ -31,12 +32,22 @@ interface Form {
   logo_path: string | null
   reg_close_level: string
   reg_close_after_break: boolean
+  buy_in: string
+  prize_unit: string
+  guarantee: string
+  addon_chips: string
+  addon_price: string
+  /** 입상 비율(%), 1등부터 */
+  payouts: string[]
 }
 
 const EMPTY: Form = {
   name: '', description: '', date: '', time: '', auto_start: false, entries: '', starting_chips: '', structure_id: '', design_id: '',
   break_video: sanitizeBreakVideo(null), is_public: true, logo_path: null, reg_close_level: '', reg_close_after_break: false,
+  buy_in: '', prize_unit: '', guarantee: '', addon_chips: '', addon_price: '', payouts: [],
 }
+
+const numText = (v: number | null): string => (v === null ? '' : String(v))
 
 function toForm(t: TournamentRow): Form {
   const { date, time } = splitDateTime(t.start_at)
@@ -55,6 +66,12 @@ function toForm(t: TournamentRow): Form {
     logo_path: t.logo_path,
     reg_close_level: t.reg_close_level === null ? '' : String(t.reg_close_level),
     reg_close_after_break: t.reg_close_after_break,
+    buy_in: numText(t.buy_in),
+    prize_unit: t.prize_unit ?? '',
+    guarantee: numText(t.guarantee),
+    addon_chips: numText(t.addon_chips),
+    addon_price: numText(t.addon_price),
+    payouts: sanitizePayouts(t.payouts).map(String),
   }
 }
 
@@ -261,7 +278,19 @@ export default function TournamentEdit() {
   const startAt = combineDateTime(form.date, form.time)
   const regLevel = optionalInt(form.reg_close_level, 200)
   const regValid = regLevel !== undefined && regLevel !== 0
-  const valid = form.name.trim() !== '' && entries !== undefined && chips !== undefined && regValid
+  const MONEY_MAX = 1_000_000_000_000
+  const buyIn = optionalInt(form.buy_in, MONEY_MAX)
+  const guarantee = optionalInt(form.guarantee, MONEY_MAX * 1000)
+  const addonChips = optionalInt(form.addon_chips, 100000000000)
+  const addonPrice = optionalInt(form.addon_price, MONEY_MAX)
+  const payoutValues = form.payouts.map((p) => Number(p))
+  const payoutSum = payoutValues.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)
+  const payoutsValid = payoutValues.every((p) => Number.isFinite(p) && p > 0 && p <= 100) && payoutSum <= 100.0001
+  // 이미 입력한 탈락 수보다 엔트리를 적게 고칠 수는 없다
+  const bustsNow = isNew ? 0 : loaded?.busts ?? 0
+  const entriesTooFew = typeof entries === 'number' ? entries < bustsNow : entries === null && bustsNow > 0
+  const prizeValid = buyIn !== undefined && guarantee !== undefined && addonChips !== undefined && addonPrice !== undefined && payoutsValid
+  const valid = form.name.trim() !== '' && entries !== undefined && !entriesTooFew && chips !== undefined && regValid && prizeValid
   const dirty = isNew || (loaded !== undefined && loaded !== null && JSON.stringify(toForm(loaded)) !== JSON.stringify(form))
   const clocks = isNew ? [] : feed.clocks.filter((c) => c.tournament_id === tournamentId)
   const selected = structures.data?.find((s) => s.id === form.structure_id)
@@ -295,8 +324,15 @@ export default function TournamentEdit() {
       event_date: form.date || null,
       start_at: startAt,
       auto_start: form.auto_start && startAt !== null,
-      entries,
+      // 엔트리는 조작 화면의 +1 버튼으로도 바뀐다. 여기서 고치지 않았으면 보내지 않아 그 사이의 변화를 덮어쓰지 않는다
+      ...(isNew || form.entries !== toForm(loaded!).entries ? { entries } : {}),
       starting_chips: chips,
+      buy_in: buyIn ?? null,
+      prize_unit: form.prize_unit.trim(),
+      guarantee: guarantee ?? null,
+      addon_chips: addonChips ?? null,
+      addon_price: addonPrice ?? null,
+      payouts: payoutValues,
       structure_id: form.structure_id || null,
       design_id: form.design_id || null,
       break_video: breakVideo,
@@ -421,8 +457,12 @@ export default function TournamentEdit() {
             <BreakVideoFields value={form.break_video} videos={videos.data ?? []} onChange={(v) => set({ break_video: v })} />
             {videoMissing && videos.data && videos.data.length > 0 && <p className="mt-2 text-sm text-amber-300">틀 영상을 고르지 않으면 브레이크에 영상이 나오지 않습니다.</p>}
           </div>
-          <Field label="참가 인원 (선택)" error={entries === undefined ? '0 이상의 숫자로 입력해 주세요.' : null}>
-            <Input type="number" inputMode="numeric" min={0} value={form.entries} onChange={(e) => set({ entries: e.target.value })} />
+          <Field
+            label="엔트리 (선택)"
+            error={entries === undefined ? '0 이상의 숫자로 입력해 주세요.' : entriesTooFew ? `이미 탈락 ${bustsNow}명을 입력했습니다. 그보다 적게 고칠 수 없습니다.` : null}
+            hint="지금까지 참가한 수입니다. 게임 중에는 조작 화면의 +1 버튼으로 올립니다."
+          >
+            <Input type="number" inputMode="numeric" min={0} name="entries" value={form.entries} onChange={(e) => set({ entries: e.target.value })} />
           </Field>
           <Field label="시작 칩 (선택)" error={chips === undefined ? '0 이상의 숫자로 입력해 주세요.' : null}>
             <Input type="number" inputMode="numeric" min={0} value={form.starting_chips} onChange={(e) => set({ starting_chips: e.target.value })} />
@@ -444,6 +484,74 @@ export default function TournamentEdit() {
               hint="마감 레벨 다음이 브레이크이면 브레이크 종료 시점에 마감합니다."
             />
           </div>
+          <fieldset className="rounded-2xl border-2 border-ink-700 p-4 sm:col-span-2" data-testid="prize-fields">
+            <legend className="px-1.5 text-sm font-bold text-white">프라이즈 (선택)</legend>
+            <p className="mb-3 text-xs text-ink-300">바이인이나 개런티를 넣으면 클락과 손님 화면에 프라이즈 풀이 나오고, 개런티에 모자라는 금액은 오버레이로 표시됩니다. 비워 두면 아무것도 나오지 않습니다.</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field label="바이인" error={buyIn === undefined ? '0 이상의 숫자로 입력해 주세요.' : null} hint="엔트리 하나가 프라이즈에 보태는 금액">
+                <Input type="number" inputMode="numeric" min={0} name="buy_in" value={form.buy_in} onChange={(e) => set({ buy_in: e.target.value })} />
+              </Field>
+              <Field label="개런티 (GTD)" error={guarantee === undefined ? '0 이상의 숫자로 입력해 주세요.' : null} hint="모인 금액이 적어도 이만큼은 지급">
+                <Input type="number" inputMode="numeric" min={0} name="guarantee" value={form.guarantee} onChange={(e) => set({ guarantee: e.target.value })} />
+              </Field>
+              <Field label="단위" hint="금액 뒤에 붙는 글자 (예: P, 포인트, 만원)">
+                <Input name="prize_unit" maxLength={8} value={form.prize_unit} onChange={(e) => set({ prize_unit: e.target.value })} placeholder="없음" />
+              </Field>
+              <Field label="애드온 칩" error={addonChips === undefined ? '0 이상의 숫자로 입력해 주세요.' : null} hint="애드온 한 번에 받는 칩">
+                <Input type="number" inputMode="numeric" min={0} name="addon_chips" value={form.addon_chips} onChange={(e) => set({ addon_chips: e.target.value })} />
+              </Field>
+              <Field label="애드온 금액" error={addonPrice === undefined ? '0 이상의 숫자로 입력해 주세요.' : null} hint="애드온 한 번이 프라이즈에 보태는 금액">
+                <Input type="number" inputMode="numeric" min={0} name="addon_price" value={form.addon_price} onChange={(e) => set({ addon_price: e.target.value })} />
+              </Field>
+            </div>
+            <div className="mt-4">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-ink-200">입상 비율</span>
+                <Select
+                  aria-label="입상 인원"
+                  name="payout_places"
+                  className="w-auto"
+                  value={String(form.payouts.length)}
+                  onChange={(e) => {
+                    const n = Number(e.target.value)
+                    set({ payouts: n === 0 ? [] : n <= 10 ? payoutPreset(n).map(String) : [...form.payouts, ...Array(Math.max(0, n - form.payouts.length)).fill('')].slice(0, n) })
+                  }}
+                >
+                  <option value="0">정하지 않음</option>
+                  {Array.from({ length: Math.max(10, form.payouts.length) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}명 입상</option>)}
+                </Select>
+                {form.payouts.length > 0 && (
+                  <>
+                    <Button size="sm" disabled={form.payouts.length >= 50} onClick={() => set({ payouts: [...form.payouts, ''] })}>자리 추가</Button>
+                    <span className={cx('text-xs font-semibold', !payoutsValid ? 'text-red-300' : Math.abs(payoutSum - 100) < 0.0001 ? 'text-emerald-300' : 'text-amber-300')} data-testid="payout-sum">
+                      합계 {Number(payoutSum.toFixed(2))}%{payoutSum > 100.0001 ? ' — 100%를 넘을 수 없습니다' : Math.abs(payoutSum - 100) < 0.0001 ? '' : ' — 100%가 아닙니다'}
+                    </span>
+                  </>
+                )}
+              </div>
+              {form.payouts.length > 0 && (
+                <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {form.payouts.map((pct, i) => (
+                    <li key={i} className="flex items-center gap-1.5">
+                      <span className="w-9 flex-none text-right font-num text-xs font-semibold text-ink-300">{placeLabel(i + 1)}</span>
+                      <Input
+                        type="number" inputMode="decimal" min={0} max={100} step="0.1" aria-label={`${i + 1}등 비율(%)`}
+                        aria-invalid={!(Number(pct) > 0 && Number(pct) <= 100)}
+                        value={pct}
+                        onChange={(e) => set({ payouts: form.payouts.map((x, j) => (j === i ? e.target.value : x)) })}
+                      />
+                      <span className="flex-none text-xs text-ink-300">%</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {form.payouts.length > 0 && (
+                <div className="mt-2 flex justify-end">
+                  <Button size="sm" variant="ghost" onClick={() => set({ payouts: form.payouts.slice(0, -1) })}>마지막 자리 빼기</Button>
+                </div>
+              )}
+            </div>
+          </fieldset>
           <Field label="게임 설명 (선택)" className="sm:col-span-2">
             <Textarea value={form.description} maxLength={1000} onChange={(e) => set({ description: e.target.value })} />
           </Field>

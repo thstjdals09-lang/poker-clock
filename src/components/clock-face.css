@@ -69,6 +69,9 @@
 /* 레지 마감 칸: 한글 제목이라 자간을 좁히고 숫자와 같은 글꼴로 또렷하게. 마감되면 값을 흐리게 */
 .face-cell[data-closed] span { font-family: var(--f-blinds-font); font-size: calc(1.6 * var(--u) * var(--f-info-scale) * var(--s, 1)); letter-spacing: 0.03em; }
 .face-cell[data-closed='1'] b { color: var(--f-muted); }
+/* 입상 금액 칸은 글이 길어 두 칸을 쓴다 (세로로 쌓이는 배치에서는 한 칸) */
+.face-foot .face-cell[data-wide] { grid-column: span 2; }
+.face[data-layout='sidebar'][data-compact='0'] .face-foot .face-cell[data-wide] { grid-column: auto; }
 /* 작은 칸(멀티뷰)의 레지 마감 한 줄 */
 .face-reg { align-self: center; max-width: 100%; overflow: hidden; font-family: var(--f-blinds-font); font-size: calc(2.6 * var(--u) * var(--s, 1)); color: var(--f-muted); white-space: nowrap; }
 .face-reg b { color: var(--f-text); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); font-variant-numeric: tabular-nums; }
@@ -174,6 +177,7 @@
   .face:is([data-layout='split'], [data-layout='mirror']) .face-main { flex-direction: column; }
   .face:is([data-layout='split'], [data-layout='mirror']) .face-blinds { font-size: min(var(--size), calc(84cqw / var(--bw))); }
   .face-foot { grid-auto-flow: row; }
+  .face-foot .face-cell[data-wide] { grid-column: auto; }
   .face-cell { flex-direction: row; justify-content: space-between; padding: calc(1 * var(--u)) calc(2 * var(--u)); }
   .face-strip { flex-wrap: wrap; gap: calc(1.5 * var(--u)); }
   .face-alert { min-width: 80cqw; flex-direction: column; align-items: center; }

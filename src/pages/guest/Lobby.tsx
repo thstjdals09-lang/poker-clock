@@ -1,15 +1,20 @@
 // 손님 첫 화면: 매장들의 홍보물, 그리고 어느 매장에서 어떤 게임이 열리는지.
+import { StarIcon } from '../../components/icons'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { PromoPoster, PromoViewer } from '../../components/Promo'
 import { LiveNote } from '../../components/status'
 import { Emblem, SectionTitle, Ticker } from '../../components/Brand'
+import { FavoriteButton } from '../../components/Favorite'
 import { Button, EmptyState, ErrorNote, Input, Loading, Select, cx } from '../../components/ui'
-import { useClockFeed, useStatuses } from '../../data/hooks'
+import { prizeOf, useClockFeed, useStatuses } from '../../data/hooks'
 import { seoulDate } from '../../data/promos'
 import { lobbySource } from '../../data/sources'
 import type { ClockData, Promo, PublicStore } from '../../data/types'
+import { formatPrize, formatPrizeShort, type PrizeView } from '../../engine/prize'
+import { regionList, regionOf } from '../../engine/region'
+import { useFavorites } from '../../lib/favorites'
 import { serverNow } from '../../lib/server-time'
 import { assetUrl } from '../../lib/supabase'
 
@@ -53,11 +58,41 @@ function StorePromos({ store, promos }: { store: PublicStore; promos: Promo[] })
           const src = assetUrl('images', p.image_path)
           return src
             ? <img key={p.id} src={src} alt="" loading="lazy" className="h-10 w-[30px] rounded border border-ink-850 bg-ink-800 object-cover" />
-            : <span key={p.id} aria-hidden="true" className="flex h-10 w-[30px] items-center justify-center rounded border border-ink-850 bg-ink-700 text-xs text-gold-300">★</span>
+            : <span key={p.id} aria-hidden="true" className="flex h-10 w-[30px] items-center justify-center rounded border border-ink-850 bg-ink-700 text-xs text-gold-300"><StarIcon /></span>
         })}
       </span>
       <span className="min-w-0 flex-1 truncate text-sm text-ink-100">{promos[0]?.title ?? '이벤트·홍보'}</span>
       <span className="flex-none text-xs font-semibold text-gold-300">이벤트 {count}개 ›</span>
+    </Link>
+  )
+}
+
+/** 오버레이가 난 게임 한 장: 개런티에 얼마나 모였고 얼마가 모자라는지 */
+function OverlayCard({ clock, prize }: { clock: ClockData; prize: PrizeView }) {
+  const filled = prize.pool ? Math.min(1, (prize.collected ?? 0) / prize.pool) : 0
+  return (
+    <Link
+      to={`/c/${clock.id}`}
+      className="oh-card block min-w-0 p-4 transition-transform duration-150 hover:-translate-y-0.5"
+      aria-label={`${clock.store.name} ${clock.name} 오버레이 ${formatPrize(prize.overlay, prize.unit)}`}
+      data-testid="overlay-card"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-ink-300">{clock.store.name}</p>
+          <h3 className="truncate text-base font-extrabold text-white">{clock.name}</h3>
+        </div>
+        <span className="oh-tag oh-wobble-3 flex-none text-[11px]">OVERLAY</span>
+      </div>
+      <p className="mt-2 font-num text-3xl leading-none font-bold tabular-nums text-gold-300" data-testid="overlay-amount">{formatPrizeShort(prize.overlay, prize.unit)}</p>
+      <div className="mt-3 h-2.5 overflow-hidden rounded-full border-2 border-[color:var(--line)] bg-ink-900" aria-hidden="true">
+        <div className="h-full bg-gold-400" style={{ width: `${(filled * 100).toFixed(1)}%` }} />
+      </div>
+      <p className="mt-1.5 flex justify-between gap-2 font-num text-xs text-ink-300">
+        <span>모인 금액 {formatPrizeShort(prize.collected ?? 0, prize.unit)}</span>
+        <span>GTD {formatPrizeShort(prize.pool ?? 0, prize.unit)}</span>
+      </p>
+      {prize.entries !== null && <p className="mt-0.5 text-xs text-ink-400">엔트리 {prize.entries}{prize.tracking ? ` · 남은 ${prize.left}명` : ''}</p>}
     </Link>
   )
 }
@@ -75,6 +110,18 @@ export default function Lobby() {
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
   const notice = feed.extra?.settings.notice?.trim()
   const q = query.trim().toLowerCase()
+  const favorites = useFavorites()
+  // 매장 고르기 상자의 값: '' 전체 · 'r:서울' 지역 · 그 밖에는 매장 id
+  const regions = useMemo(() => regionList(stores.map((s) => s.address)), [stores])
+  const inScope = useMemo(() => {
+    if (storeId === '') return () => true
+    if (storeId.startsWith('r:')) {
+      const sido = storeId.slice(2)
+      const ids = new Set(stores.filter((s) => regionOf(s.address)?.sido === sido).map((s) => s.id))
+      return (id: string) => ids.has(id)
+    }
+    return (id: string) => id === storeId
+  }, [storeId, stores])
 
   // 화면을 열어 둔 사이 기간이 끝난 것은 뺀다 (서버는 읽는 순간의 날짜로 골라 준다)
   const today = seoulDate(serverNow())
@@ -83,10 +130,10 @@ export default function Lobby() {
     [feed.extra, storeById, today],
   )
   const promos = useMemo(() => livePromos.filter((p) => {
-    if (storeId !== '' && p.store_id !== storeId) return false
+    if (!inScope(p.store_id)) return false
     if (q === '') return true
     return p.title.toLowerCase().includes(q) || (storeById.get(p.store_id)?.name.toLowerCase().includes(q) ?? false)
-  }), [livePromos, storeById, storeId, q])
+  }), [livePromos, storeById, inScope, q])
 
   const promosOf = useMemo(() => {
     const map = new Map<string, Promo[]>()
@@ -102,7 +149,7 @@ export default function Lobby() {
       return s === filter
     }
     return stores
-      .filter((s) => storeId === '' || s.id === storeId)
+      .filter((s) => inScope(s.id))
       .map((store) => {
         const mine = feed.clocks.filter((c) => c.store_id === store.id)
         const storeHit = q !== '' && store.name.toLowerCase().includes(q)
@@ -111,9 +158,24 @@ export default function Lobby() {
         return { store, clocks, storeHit, total: mine.length }
       })
       .filter((g) => (q === '' && filter === 'all' ? true : g.clocks.length > 0 || (g.storeHit && filter === 'all')))
-      // 게임이 있는 매장을 위로
-      .sort((a, b) => Number(b.clocks.length > 0) - Number(a.clocks.length > 0))
-  }, [stores, feed.clocks, statuses, filter, storeId, q])
+      // 즐겨찾는 매장을 맨 위로, 그다음 게임이 있는 매장
+      .sort((a, b) => Number(favorites.includes(b.store.id)) - Number(favorites.includes(a.store.id)) || Number(b.clocks.length > 0) - Number(a.clocks.length > 0))
+  }, [stores, feed.clocks, statuses, filter, inScope, q, favorites])
+
+  // 오버레이가 난 게임: 아직 끝나지 않은 것만, 게임마다 한 번(테이블이 여러 개여도), 개런티 대비 모자란 비율이 큰 순서로
+  const overlays = useMemo(() => {
+    const seen = new Set<string>()
+    const list: { clock: ClockData; prize: PrizeView; ratio: number }[] = []
+    for (const c of feed.clocks) {
+      if (seen.has(c.tournament_id) || statuses.get(c.id) === 'finished') continue
+      if (!inScope(c.store_id)) continue
+      const prize = prizeOf(c)
+      if (prize.overlay <= 0 || !prize.pool) continue
+      seen.add(c.tournament_id)
+      list.push({ clock: c, prize, ratio: prize.overlay / prize.pool })
+    }
+    return list.sort((a, b) => b.ratio - a.ratio || b.prize.overlay - a.prize.overlay).slice(0, 12)
+  }, [feed.clocks, statuses, inScope])
 
   const liveCount = feed.clocks.filter((c) => {
     const s = statuses.get(c.id)
@@ -155,9 +217,16 @@ export default function Lobby() {
           placeholder="매장 · 게임 · 이벤트 검색"
           aria-label="매장 이름, 게임 이름, 이벤트 제목 검색"
         />
-        <Select value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label="매장 선택" className="sm:w-48">
+        <Select value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label="지역 또는 매장 선택" className="sm:w-48" data-testid="scope-select">
           <option value="">모든 매장</option>
-          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          {regions.length > 0 && (
+            <optgroup label="지역">
+              {regions.map((r) => <option key={r.sido} value={`r:${r.sido}`}>{r.sido} ({r.count})</option>)}
+            </optgroup>
+          )}
+          <optgroup label="매장">
+            {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </optgroup>
         </Select>
         <div className="flex rounded-xl border-2 border-[color:var(--line-soft)] bg-ink-900 p-0.5" role="group" aria-label="게임 상태로 걸러 보기">
           {FILTERS.map((f) => (
@@ -173,6 +242,18 @@ export default function Lobby() {
           ))}
         </div>
       </div>
+
+      {overlays.length > 0 && query.trim() === '' && (
+        <section className="mb-8" aria-labelledby="lobby-overlays" data-testid="overlay-section">
+          <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <SectionTitle id="lobby-overlays" count={overlays.length}>오버레이 게임</SectionTitle>
+            <p className="text-xs text-ink-300">개런티보다 모인 금액이 적은 게임입니다. 모자라는 만큼 매장이 채웁니다.</p>
+          </div>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {overlays.map((o) => <li key={o.clock.tournament_id} className="min-w-0"><OverlayCard clock={o.clock} prize={o.prize} /></li>)}
+          </ul>
+        </section>
+      )}
 
       {promos.length > 0 && (
         <section className="mb-8" aria-labelledby="lobby-promos" data-testid="promo-section">
@@ -204,15 +285,18 @@ export default function Lobby() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {groups.map(({ store, clocks, total }) => (
               <section key={store.id} className="flex min-w-0 flex-col overflow-hidden oh-card" data-testid="store-card">
-                <Link to={`/s/${store.slug}`} className="flex items-center gap-3 border-b-2 border-[color:var(--line)] px-4 py-3 hover:bg-ink-800" aria-label={`${store.name} 매장 정보 보기`}>
-                  <StoreLogo store={store} className="size-12" />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-base font-bold text-white">{store.name}</h3>
-                    {store.address && <p className="truncate text-xs text-ink-300">{store.address}</p>}
-                    {store.hours && <p className="truncate text-xs text-ink-400">{store.hours.split('\n')[0]}</p>}
-                  </div>
-                  <span className="oh-wobble-2 flex-none border-2 border-[color:var(--line-soft)] px-2.5 py-0.5 text-xs font-bold text-ink-200">매장 정보 ›</span>
-                </Link>
+                <div className="flex items-center gap-2 border-b-2 border-[color:var(--line)] pr-3" data-favorite={favorites.includes(store.id) ? '1' : '0'}>
+                  <Link to={`/s/${store.slug}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 hover:opacity-85" aria-label={`${store.name} 매장 정보 보기`}>
+                    <StoreLogo store={store} className="size-12" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-base font-bold text-white">{store.name}</h3>
+                      {store.address && <p className="truncate text-xs text-ink-300">{store.address}</p>}
+                      {store.hours && <p className="truncate text-xs text-ink-400">{store.hours.split('\n')[0]}</p>}
+                    </div>
+                    <span className="oh-wobble-2 hidden flex-none border-2 border-[color:var(--line-soft)] px-2.5 py-0.5 text-xs font-bold text-ink-200 sm:block">매장 정보 ›</span>
+                  </Link>
+                  <FavoriteButton storeId={store.id} storeName={store.name} />
+                </div>
                 {clocks.length === 0 ? (
                   <p className="flex-1 px-4 py-6 text-center text-sm text-ink-400">
                     {total === 0 ? '지금 열린 게임이 없습니다' : '조건에 맞는 게임이 없습니다'}

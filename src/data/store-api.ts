@@ -23,6 +23,14 @@ export interface TournamentRow {
   is_public: boolean
   reg_close_level: number | null
   reg_close_after_break: boolean
+  busts: number
+  addons: number
+  addon_chips: number | null
+  buy_in: number | null
+  addon_price: number | null
+  guarantee: number | null
+  prize_unit: string
+  payouts: unknown
   archived_at: string | null
   created_at: string
 }

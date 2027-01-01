@@ -94,6 +94,16 @@ export interface ClockData extends ClockState, ClockStateRow {
   reg_close_level: number | null
   /** 그 레벨 바로 뒤가 브레이크이면 브레이크가 끝날 때까지 받는다 */
   reg_close_after_break: boolean
+  // 진행 숫자와 프라이즈 (계산은 src/engine/prize.ts)
+  busts: number
+  addons: number
+  addon_chips: number | null
+  buy_in: number | null
+  addon_price: number | null
+  guarantee: number | null
+  prize_unit: string
+  /** 입상 비율(%), 1등부터 */
+  payouts: unknown
   is_public: boolean
   sort_order: number
   created_ms: number

@@ -1,6 +1,7 @@
 // 운영자용 멀티 클락: 고른 클락마다 창을 하나씩 연다 (한 화면을 나눠 쓰지 않는다).
 // 창은 클락만 보이는 화면이라 TV·모니터로 끌어다 놓고 전체 화면으로 쓴다. 조작은 이 목록이나 조작 창에서 한다.
 // 고른 클락과 열 수는 주소에 담겨 새로 고쳐도 유지되고, 창 자리까지 이름을 붙여 저장해 둘 수 있다.
+import { CloseIcon } from '../../components/icons'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useMyStore } from '../../auth/AuthProvider'
@@ -280,7 +281,7 @@ export default function StoreMulti() {
                           <Button size="sm" variant={open ? 'secondary' : 'primary'} onClick={() => void win.openOne(c.id)} data-testid="window-open">{open ? '창 앞으로' : '창 열기'}</Button>
                           {open && <Button size="sm" onClick={() => win.closeOne(c.id)} data-testid="window-close">창 닫기</Button>}
                           <Button size="sm" onClick={() => openControl(c)} data-testid="window-control">조작 창</Button>
-                          <Button size="sm" variant="ghost" aria-label={`${title} 목록에서 빼기`} title="목록에서 빼기" onClick={() => remove(c.id)}>✕</Button>
+                          <Button size="sm" variant="ghost" aria-label={`${title} 목록에서 빼기`} title="목록에서 빼기" onClick={() => remove(c.id)}><CloseIcon /></Button>
                         </div>
                       }
                     />

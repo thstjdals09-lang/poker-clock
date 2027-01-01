@@ -7,10 +7,11 @@ import { useSender } from '../../components/ClockControls'
 import { blindsLabel } from '../../components/ClockRow'
 import { StatusBadge } from '../../components/status'
 import { Badge, Button, Card, EmptyState, ErrorNote, Input, Loading, Modal, cx, useFeedback } from '../../components/ui'
-import { useClockView, useQuery } from '../../data/hooks'
+import { useClockView, usePrize, useQuery } from '../../data/hooks'
 import type { ClockData } from '../../data/types'
-import { formatClock, publicStatus, type Segment } from '../../engine/clock'
-import { rpc, unwrap } from '../../lib/api'
+import { formatChips, formatClock, publicStatus, type Segment } from '../../engine/clock'
+import { formatPrize, placeLabel } from '../../engine/prize'
+import { rpc, unwrap, userError } from '../../lib/api'
 import { staff } from '../../lib/supabase'
 import { formatDuration } from '../../data/store-api'
 import { useStoreData } from './StoreLayout'
@@ -282,6 +283,84 @@ function EventLog({ clock }: { clock: ClockData }) {
   )
 }
 
+/** 인원·프라이즈: 엔트리·탈락·애드온을 누르는 대로 세고, 남은 인원·평균 스택·프라이즈 풀·오버레이를 보여 준다 */
+function CountPad({ clock }: { clock: ClockData }) {
+  const { feed } = useStoreData()
+  const feedback = useFeedback()
+  const prize = usePrize(clock)
+  const [busy, setBusy] = useState(false)
+  const entries = clock.entries ?? 0
+  const hasAddon = clock.addon_chips !== null || clock.addon_price !== null || clock.addons > 0
+
+  const count = async (field: 'entries' | 'busts' | 'addons', delta: number) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const res = await rpc<{ ok: boolean }>(staff(), 'tournament_count', { p_tournament_id: clock.tournament_id, p_field: field, p_delta: delta })
+      if (!res.ok) throw userError('더 올리거나 내릴 수 없습니다. 탈락은 엔트리보다 많을 수 없습니다.')
+      await feed.refresh()
+    } catch (err) {
+      feedback.error(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rows: { field: 'entries' | 'busts' | 'addons'; label: string; value: number; hint: string; canDown: boolean; canUp: boolean }[] = [
+    { field: 'entries', label: '엔트리', value: entries, hint: '리엔트리도 한 번씩', canDown: entries > clock.busts, canUp: true },
+    { field: 'busts', label: '탈락', value: clock.busts, hint: prize.left !== null ? `남은 인원 ${prize.left}명` : '', canDown: clock.busts > 0, canUp: clock.busts < entries },
+  ]
+  if (hasAddon) rows.push({ field: 'addons', label: '애드온', value: clock.addons, hint: '', canDown: clock.addons > 0, canUp: true })
+
+  const stats: { id: string; label: string; value: string; hot?: boolean }[] = []
+  if (prize.avgStack !== null) stats.push({ id: 'avg', label: '평균 스택', value: formatChips(prize.avgStack) })
+  if (prize.totalChips !== null) stats.push({ id: 'chips', label: '전체 칩', value: formatChips(prize.totalChips) })
+  if (prize.pool !== null) stats.push({ id: 'pool', label: prize.collected === null ? '개런티' : '프라이즈 풀', value: formatPrize(prize.pool, prize.unit) })
+  if (prize.overlay > 0) stats.push({ id: 'overlay', label: '오버레이', value: formatPrize(prize.overlay, prize.unit), hot: true })
+
+  const step = 'grid size-10 flex-none place-items-center rounded-xl border-2 border-[color:var(--line-soft)] bg-ink-850 font-num text-lg font-bold text-ink-100 hover:bg-ink-700 disabled:opacity-30'
+  return (
+    <Card className="p-4" data-testid="count-pad">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-white">인원 · 프라이즈</h2>
+        <Link to={`/store/tournaments/${clock.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white">바이인·개런티 설정</Link>
+      </div>
+      <ul className="space-y-2">
+        {rows.map((r) => (
+          <li key={r.field} className="flex items-center gap-2" data-testid={`count-${r.field}`}>
+            <span className="w-14 flex-none text-sm font-semibold text-ink-100">{r.label}</span>
+            <button type="button" className={step} disabled={busy || !r.canDown} onClick={() => void count(r.field, -1)} aria-label={`${r.label} 하나 줄이기`}>−</button>
+            <span className="w-14 flex-none text-center font-num text-2xl font-bold tabular-nums text-white" data-testid={`count-${r.field}-value`}>{r.value}</span>
+            <Button variant="primary" className="h-10 flex-none px-4" disabled={busy || !r.canUp} onClick={() => void count(r.field, 1)} aria-label={`${r.label} 하나 늘리기`}>+1</Button>
+            {r.hint && <span className="min-w-0 truncate text-xs text-ink-300">{r.hint}</span>}
+          </li>
+        ))}
+      </ul>
+      {stats.length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-2 border-t-2 border-ink-700 pt-3">
+          {stats.map((x) => (
+            <div key={x.id} className={cx('rounded-xl border-2 px-3 py-2', x.hot ? 'border-[color:var(--line)] bg-gold-400 text-night' : 'border-ink-700')} data-testid={`stat-${x.id}`}>
+              <dt className={cx('text-[11px] font-semibold', x.hot ? 'text-night' : 'text-ink-300')}>{x.label}</dt>
+              <dd className={cx('truncate font-num text-lg font-bold tabular-nums', x.hot ? 'text-night' : 'text-white')}>{x.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {prize.places.length > 0 && (
+        <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t-2 border-ink-700 pt-3 text-sm sm:grid-cols-3" data-testid="payout-list">
+          {prize.places.map((p) => (
+            <li key={p.place} className="flex items-baseline justify-between gap-2">
+              <span className="font-num text-xs font-semibold text-ink-300">{placeLabel(p.place)}</span>
+              <span className="truncate font-num font-semibold tabular-nums text-ink-100">{formatPrize(p.amount, prize.unit)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {prize.pool === null && <p className="mt-3 text-xs text-ink-400">토너먼트 설정에서 바이인이나 개런티를 넣으면 프라이즈 풀과 오버레이가 계산됩니다.</p>}
+    </Card>
+  )
+}
+
 /** TV·손님 화면 링크 */
 function ShareLinks({ clock }: { clock: ClockData }) {
   const feedback = useFeedback()
@@ -366,6 +445,7 @@ export default function ClockControl() {
         </div>
         <div className="min-w-0 space-y-4">
           <ControlPad clock={clock} />
+          <CountPad clock={clock} />
           <Card className="overflow-hidden">
             <div className="flex border-b border-ink-700" role="tablist">
               {([['levels', `레벨 (${clock.structure_name})`], ['log', '운영 기록']] as const).map(([id, label]) => (

@@ -638,7 +638,8 @@ describe('멀티 클락', () => {
       p_id: tournament_id, p_name: 'DAILY 내일', p_event_date: '2027-02-01', p_start_at: null,
     })
     const [t] = await s.user.q(`select name, entries, starting_chips, event_date::text from public.tournaments where id = $1`, [copy.tournament_id])
-    expect(t).toEqual({ name: 'DAILY 내일', entries: 40, starting_chips: 30000, event_date: '2027-02-01' })
+    // 엔트리는 게임마다 새로 센다 (진행 숫자는 복제하지 않는다)
+    expect(t).toEqual({ name: 'DAILY 내일', entries: null, starting_chips: 30000, event_date: '2027-02-01' })
     const clocks = await s.user.q(`select label, status, version from public.tournament_clocks where tournament_id = $1 order by sort_order`, [copy.tournament_id])
     expect(clocks).toEqual([{ label: 'A', status: 'scheduled', version: 1 }, { label: 'B', status: 'scheduled', version: 1 }])
     // 원본은 그대로 진행 중

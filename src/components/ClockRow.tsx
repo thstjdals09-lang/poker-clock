@@ -1,9 +1,10 @@
 // 목록의 한 줄: 게임 이름 · 상태 · 레벨 · 블라인드 · 남은 시간 · 다음 레벨 · 다음 브레이크.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { useClockView, useRegistration } from '../data/hooks'
+import { useClockView, usePrize, useRegistration } from '../data/hooks'
 import type { ClockData } from '../data/types'
 import { formatChips, formatClock, publicStatus, type LevelSegment } from '../engine/clock'
+import { formatPrizeShort, type PrizeView } from '../engine/prize'
 import { StatusBadge } from './status'
 import { cx } from './ui'
 
@@ -14,6 +15,38 @@ export function startLabel(ms: number): string {
   const d = new Date(ms)
   const time = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
   return new Date().toDateString() === d.toDateString() ? `오늘 ${time}` : `${d.getMonth() + 1}/${d.getDate()} ${time}`
+}
+
+/** 게임 줄 아래의 작은 딱지들: 남은 인원 · 평균 스택 · 프라이즈 · 오버레이 */
+export function PrizeTags({ prize, finished = false, className }: { prize: PrizeView; finished?: boolean; className?: string }) {
+  const tags: { id: string; text: string; tone: 'plain' | 'gold' | 'hot' }[] = []
+  if (prize.entries !== null && prize.entries > 0) {
+    tags.push({ id: 'players', text: prize.tracking && !finished ? `남은 ${prize.left} / ${prize.entries}명` : `엔트리 ${prize.entries}`, tone: 'plain' })
+  }
+  if (prize.avgStack !== null && prize.tracking && !finished) tags.push({ id: 'avg', text: `평균 ${formatChips(prize.avgStack, true)}`, tone: 'plain' })
+  if (prize.pool !== null) {
+    tags.push({ id: 'pool', text: `${prize.overlay > 0 || prize.collected === null ? 'GTD' : '프라이즈'} ${formatPrizeShort(prize.pool, prize.unit)}`, tone: 'gold' })
+  }
+  if (prize.overlay > 0 && !finished) tags.push({ id: 'overlay', text: `오버레이 ${formatPrizeShort(prize.overlay, prize.unit)}`, tone: 'hot' })
+  if (tags.length === 0) return null
+  return (
+    <div className={cx('flex flex-wrap gap-1.5', className)} data-testid="prize-tags">
+      {tags.map((t) => (
+        <span
+          key={t.id}
+          data-tag={t.id}
+          className={cx(
+            'rounded-md border px-1.5 py-px font-num text-[11px] font-bold whitespace-nowrap',
+            t.tone === 'plain' && 'border-ink-600 text-ink-200',
+            t.tone === 'gold' && 'border-gold-400/60 text-gold-300',
+            t.tone === 'hot' && 'border-[color:var(--line)] bg-gold-400 text-night',
+          )}
+        >
+          {t.text}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 export interface ClockRowProps {
@@ -32,6 +65,7 @@ export function ClockRow({ clock, showStore = false, trailing, leading, to }: Cl
   const status = publicStatus(v)
   const level = v.isBreak ? v.resumeLevel : v.level
   const reg = useRegistration(clock, v)
+  const prize = usePrize(clock)
   // 손님이 지금 가도 참가할 수 있는지 알 수 있게 목록에서도 보여 준다
   const regText = !reg ? '' : reg.closed ? '레지 마감' : `레지 마감까지 ${formatClock(reg.remainingMs)}`
 
@@ -73,6 +107,7 @@ export function ClockRow({ clock, showStore = false, trailing, leading, to }: Cl
         {showStore && <div className="mt-0.5 truncate text-xs text-ink-300">{clock.store.name}</div>}
         <div className="mt-1 truncate font-num text-sm text-ink-100">{main}</div>
         {sub && <div className="mt-0.5 truncate text-xs text-ink-300">{sub}</div>}
+        <PrizeTags prize={prize} finished={status === 'finished'} className="mt-1.5" />
       </div>
       <div
         className={cx(

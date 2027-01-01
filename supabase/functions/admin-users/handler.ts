@@ -1,0 +1,162 @@
+// 최고 관리자의 계정 관리. 로그인 계정(Auth)을 만들고 지우려면 서비스 권한이 필요해서 Edge Function 으로 둔다.
+// 이 파일은 실행 환경(Deno / 로컬 시험용 Node)과 무관한 순수 로직이다.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { LOGIN_ID_PATTERN, PASSWORD_MIN_LENGTH, STORE_SLUG_PATTERN, loginEmail, normalizeLoginId } from '../_shared/login-id.ts'
+
+export interface AdminDeps {
+  /** 요청한 사람의 토큰으로 만든 접속 (권한 확인용) */
+  caller: SupabaseClient
+  /** 서비스 권한 접속 */
+  service: SupabaseClient
+  emailDomain: string
+}
+
+export interface AdminResult {
+  status: number
+  body: { ok: true; [key: string]: unknown } | { ok: false; error: string; message: string }
+}
+
+const fail = (status: number, error: string, message: string): AdminResult => ({ status, body: { ok: false, error, message } })
+const done = (extra: Record<string, unknown> = {}): AdminResult => ({ status: 200, body: { ok: true, ...extra } })
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+function checkAccount(loginId: string, password: string): AdminResult | null {
+  if (!LOGIN_ID_PATTERN.test(loginId)) {
+    return fail(400, 'invalid_login_id', '아이디는 영문 소문자·숫자로 시작하는 3~30자여야 합니다 (._- 사용 가능).')
+  }
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > 72) {
+    return fail(400, 'invalid_password', `비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상 72자 이하여야 합니다.`)
+  }
+  return null
+}
+
+/** 매장 운영자 계정만 대상으로 한다 (관리자 계정은 이 기능으로 바꿀 수 없다) */
+async function findOperator(deps: AdminDeps, userId: string) {
+  const { data } = await deps.service.from('users').select('id, role, store_id, login_id').eq('id', userId).maybeSingle()
+  return data && data.role === 'store_operator' ? data : null
+}
+
+async function createAccount(deps: AdminDeps, storeId: string, loginId: string, password: string, displayName: string): Promise<AdminResult> {
+  const { data: taken } = await deps.service.from('users').select('id').eq('login_id', loginId).maybeSingle()
+  if (taken) return fail(409, 'login_id_taken', '이미 사용 중인 아이디입니다.')
+
+  const created = await deps.service.auth.admin.createUser({
+    email: loginEmail(loginId, deps.emailDomain),
+    password,
+    email_confirm: true,
+  })
+  if (created.error || !created.data.user) {
+    return fail(400, 'auth_error', created.error?.message ?? '계정을 만들지 못했습니다.')
+  }
+  const userId = created.data.user.id
+  const { error } = await deps.service.from('users').insert({
+    id: userId, login_id: loginId, role: 'store_operator', store_id: storeId, display_name: displayName.slice(0, 40),
+  })
+  if (error) {
+    await deps.service.auth.admin.deleteUser(userId)   // 반쪽 계정을 남기지 않는다
+    return fail(400, 'db_error', error.message)
+  }
+  return done({ user_id: userId })
+}
+
+export async function handleAdminUsers(input: unknown, deps: AdminDeps): Promise<AdminResult> {
+  const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+
+  // 요청한 사람이 활성 상태의 최고 관리자인지 DB 에서 확인한다
+  const ctx = await deps.caller.rpc('my_context')
+  const me = ctx.data as { active?: boolean; user?: { id: string; role: string } } | null
+  if (ctx.error || !me?.active || me.user?.role !== 'super_admin') {
+    return fail(403, 'forbidden', '최고 관리자만 사용할 수 있습니다.')
+  }
+
+  const action = str(body.action)
+
+  if (action === 'create_store') {
+    const name = str(body.name).trim()
+    const slug = str(body.slug).trim().toLowerCase()
+    const loginId = normalizeLoginId(str(body.login_id))
+    const password = str(body.password)
+    if (name.length < 1 || name.length > 60) return fail(400, 'invalid_name', '매장 이름은 1~60자여야 합니다.')
+    if (!STORE_SLUG_PATTERN.test(slug)) {
+      return fail(400, 'invalid_slug', '매장 주소는 영문 소문자·숫자·하이픈 3~32자여야 합니다.')
+    }
+    const invalid = checkAccount(loginId, password)
+    if (invalid) return invalid
+    const { data: taken } = await deps.service.from('users').select('id').eq('login_id', loginId).maybeSingle()
+    if (taken) return fail(409, 'login_id_taken', '이미 사용 중인 아이디입니다.')
+
+    const store = await deps.caller.rpc('admin_create_store', { p_name: name, p_slug: slug })
+    if (store.error) {
+      if (store.error.code === '23505') return fail(409, 'slug_taken', '이미 사용 중인 매장 주소입니다.')
+      return fail(400, 'db_error', store.error.message)
+    }
+    const storeId = store.data as string
+    const account = await createAccount(deps, storeId, loginId, password, str(body.display_name))
+    if (!account.body.ok) {
+      await deps.service.from('stores').delete().eq('id', storeId)   // 계정 없는 매장을 남기지 않는다
+      return account
+    }
+    return done({ store_id: storeId, user_id: account.body.user_id })
+  }
+
+  if (action === 'create_account') {
+    const storeId = str(body.store_id)
+    const loginId = normalizeLoginId(str(body.login_id))
+    const password = str(body.password)
+    const invalid = checkAccount(loginId, password)
+    if (invalid) return invalid
+    const { data: store } = await deps.service.from('stores').select('id').eq('id', storeId).maybeSingle()
+    if (!store) return fail(404, 'not_found', '매장을 찾을 수 없습니다.')
+    return createAccount(deps, storeId, loginId, password, str(body.display_name))
+  }
+
+  if (action === 'reset_password') {
+    const password = str(body.password)
+    if (password.length < PASSWORD_MIN_LENGTH || password.length > 72) {
+      return fail(400, 'invalid_password', `비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상 72자 이하여야 합니다.`)
+    }
+    const target = await findOperator(deps, str(body.user_id))
+    if (!target) return fail(404, 'not_found', '계정을 찾을 수 없습니다.')
+    const { error } = await deps.service.auth.admin.updateUserById(target.id, { password })
+    if (error) return fail(400, 'auth_error', error.message)
+    return done()
+  }
+
+  if (action === 'set_active') {
+    const active = body.active === true
+    const target = await findOperator(deps, str(body.user_id))
+    if (!target) return fail(404, 'not_found', '계정을 찾을 수 없습니다.')
+    const { error } = await deps.caller.rpc('admin_set_user_active', { p_user_id: target.id, p_active: active })
+    if (error) return fail(400, 'db_error', error.message)
+    // 로그인 자체도 막는다. 실패해도 DB 쪽 차단(is_active)이 이미 적용돼 있다.
+    await deps.service.auth.admin.updateUserById(target.id, { ban_duration: active ? 'none' : '876000h' })
+    return done()
+  }
+
+  if (action === 'delete_account') {
+    const target = await findOperator(deps, str(body.user_id))
+    if (!target) return fail(404, 'not_found', '계정을 찾을 수 없습니다.')
+    const { error } = await deps.service.auth.admin.deleteUser(target.id)
+    if (error) return fail(400, 'auth_error', error.message)
+    return done()
+  }
+
+  if (action === 'delete_store') {
+    // 매장의 모든 데이터가 지워진다. 화면에서 매장 주소를 다시 입력하게 해서 실수를 막는다.
+    const storeId = str(body.store_id)
+    const { data: store } = await deps.service.from('stores').select('id, slug').eq('id', storeId).maybeSingle()
+    if (!store) return fail(404, 'not_found', '매장을 찾을 수 없습니다.')
+    if (str(body.confirm_slug) !== store.slug) return fail(400, 'confirm_mismatch', '확인용 매장 주소가 일치하지 않습니다.')
+    const { data: accounts } = await deps.service.from('users').select('id').eq('store_id', storeId)
+    for (const account of accounts ?? []) {
+      const { error } = await deps.service.auth.admin.deleteUser(account.id)
+      if (error) return fail(400, 'auth_error', error.message)
+    }
+    const { error } = await deps.service.from('stores').delete().eq('id', storeId)
+    if (error) return fail(400, 'db_error', error.message)
+    return done()
+  }
+
+  return fail(400, 'unknown_action', '알 수 없는 요청입니다.')
+}

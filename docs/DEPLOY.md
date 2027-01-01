@@ -10,8 +10,9 @@
 | 부분 | 상태 |
 |---|---|
 | 서버 | **올렸다.** Supabase 프로젝트 `poker-clock` (ref `wtuoxrqwshgqmnhhrffj`, 서울, 조직 `cookierun-crumble-guide`, 무료 요금제). 마이그레이션 7개, 계정 발급 함수, 가입 끄기, 첫 최고 관리자까지 끝났고 `npm run verify:remote` 8가지가 모두 정상이다 |
-| 화면 | **아직 올리지 않았다.** 올릴 곳을 계정 주인이 정해야 한다: ① GitHub Pages — 무료 계정은 저장소를 공개로 바꿔야 한다 ② Cloudflare Pages — 가입이 필요하지만 저장소는 비공개로 둘 수 있고 전송량 제한이 없다 |
+| 화면 | **올렸다.** GitHub Pages: <https://thstjdals09-lang.github.io/poker-clock/> (사용자 결정). 무료 계정의 조건이라 저장소를 공개로 바꿨다. 공개 전에 커밋 기록에 비밀 값이 없는지 확인했다. 올린 뒤 실제 주소에서 손님 첫 화면·멀티뷰·관리자 로그인을 확인했다 |
 
+- 화면을 다시 올릴 때: GitHub 의 Actions → Deploy → Run workflow (또는 `gh workflow run deploy-pages.yml`). 코드를 푸시한다고 저절로 올라가지는 않는다.
 - 서버 주소와 공개용 열쇠(anon)는 GitHub 저장소 변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)에 넣어 두었다. 자동 정지 방지(`keep-alive.yml`)와 GitHub Pages 배포가 이 값을 쓴다.
 - DB 비밀번호와 최고 관리자(`admin`)의 비밀번호는 이 PC 의 `.env.deploy.local` 에만 있다(git 에 올라가지 않는다). 관리자 비밀번호는 처음 로그인한 뒤 바꾼다.
 - 무료 요금제는 계정 전체에서 켜진 프로젝트가 2개까지다. 자리를 만들려고 `holdem-ar` 프로젝트를 정지했다(대시보드에서 다시 켤 수 있다. 다시 켜려면 다른 프로젝트 하나를 정지해야 한다).

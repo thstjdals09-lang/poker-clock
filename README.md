@@ -5,7 +5,7 @@
 - 계획과 설계: [docs/PLAN.md](docs/PLAN.md)
 - 진행 상황: [docs/PROGRESS.md](docs/PROGRESS.md)
 - 시험 방법: [docs/TESTING.md](docs/TESTING.md)
-- 배포 방법: [docs/DEPLOY.md](docs/DEPLOY.md)
+- 서비스 주소: <https://thstjdals09-lang.github.io/poker-clock/> · 배포 방법: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## 화면
 

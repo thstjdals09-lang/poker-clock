@@ -206,10 +206,11 @@ PHASE 가 끝날 때마다 구현한 기능, 시험 결과, 남은 문제, 다�
 - Supabase 프로젝트 `poker-clock`(ref `wtuoxrqwshgqmnhhrffj`, 서울) 생성, 마이그레이션 7개 적용, `admin-users` 함수 배포, 가입 끄기, 첫 최고 관리자 계정 생성
 - `npm run verify:remote` 8가지 모두 정상. 실제 환경에서만 알 수 있던 것 가운데 확인된 것: `.invalid` 이메일 계정 생성과 로그인, 손님(anon)의 비공개 채널 구독, Edge Function 의 관리자 확인
 - 프로젝트를 만든 직후 첫 확인에서는 실시간 채널 구독이 한 번 거절됐고(실시간 서버가 막 켜지는 중), 다시 했을 때부터 정상이었다
-- 남은 것: 화면을 올릴 곳 결정(GitHub Pages / Cloudflare Pages), 대시보드의 Realtime "Allow public access" 끄기. 자세한 것은 [DEPLOY.md](DEPLOY.md)
+- 화면: 사용자 결정으로 GitHub Pages 에 올렸다(<https://thstjdals09-lang.github.io/poker-clock/>). 저장소를 공개로 바꿨고, 올린 뒤 실제 주소에서 손님 첫 화면·멀티뷰·관리자 로그인을 확인했다
+- 남은 것: 대시보드의 Realtime "Allow public access" 끄기, 관리자 비밀번호 바꾸기, 매장 발급. 자세한 것은 [DEPLOY.md](DEPLOY.md)
 
 ## 다음 작업
 
-1. 화면을 올릴 곳을 정한다 (계정 주인): GitHub Pages(저장소 공개 필요) 또는 Cloudflare Pages(가입 필요). 서버는 이미 올렸다
-2. [DEPLOY.md](DEPLOY.md) 대로 화면을 올리고 3절의 확인 목록을 통과시킨다. 대시보드에서 Realtime "Allow public access" 를 끈다
+1. `#/admin/login` 에 `admin` 으로 로그인해 비밀번호를 바꾸고 매장을 발급한다 (처음 비밀번호는 이 PC 의 `.env.deploy.local`)
+2. [DEPLOY.md](DEPLOY.md) 3절의 확인 목록을 통과시킨다. 대시보드에서 Realtime "Allow public access" 를 끈다
 3. 매장 한 곳에서 실제 게임으로 하루 써 본다 (TV 의 유튜브 재생·알림 소리, 모니터 여러 대에 창 띄우기 포함)

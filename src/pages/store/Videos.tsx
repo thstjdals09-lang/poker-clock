@@ -338,7 +338,7 @@ export default function Videos() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {q.data!.map((v) => (
-            <li key={v.id} className={`flex flex-col gap-3 rounded-2xl border-2 border-ink-700 bg-ink-850 p-3 ${v.is_enabled ? '' : 'opacity-70'}`} data-testid="video-card">
+            <li key={v.id} className={`flex flex-col gap-3 oh-card p-3 ${v.is_enabled ? '' : 'opacity-70'}`} data-testid="video-card">
               <button type="button" className="group relative block" onClick={() => setPreview(v)} aria-label={`${v.title} 미리 보기`}>
                 <Thumb video={v} />
                 <span data-theme="dark" className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/0 text-3xl text-white/0 transition group-hover:bg-black/45 group-hover:text-white">▶</span>

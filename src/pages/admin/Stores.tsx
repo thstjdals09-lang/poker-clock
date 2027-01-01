@@ -156,7 +156,7 @@ export default function Stores() {
               ['지금 진행 중인 클락', totals.live],
               ['누적 토너먼트', totals.tournaments],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl border-2 border-ink-700 bg-ink-850 px-4 py-3">
+              <div key={label} className="oh-card px-4 py-3">
                 <dt className="text-xs text-ink-300">{label}</dt>
                 <dd className="mt-1 font-num text-2xl font-semibold text-white">{value}</dd>
               </div>

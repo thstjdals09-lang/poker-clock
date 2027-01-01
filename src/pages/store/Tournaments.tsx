@@ -137,7 +137,7 @@ export default function Tournaments() {
           {rows.map((t) => {
             const clocks = feed.clocks.filter((c) => c.tournament_id === t.id)
             return (
-              <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink-700 bg-ink-850 px-4 py-3" data-testid="tournament-row">
+              <li key={t.id} className="flex flex-wrap items-center gap-3 oh-card px-4 py-3" data-testid="tournament-row">
                 <div className="min-w-0 flex-1 basis-60">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link to={`/store/tournaments/${t.id}`} className="truncate text-base font-bold text-white hover:text-gold-300">{t.name}</Link>

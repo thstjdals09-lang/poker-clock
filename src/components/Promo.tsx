@@ -5,6 +5,7 @@ import { endingLabel, isHttpUrl, periodLabel, seoulDate } from '../data/promos'
 import type { Promo, StoreBrief } from '../data/types'
 import { serverNow } from '../lib/server-time'
 import { assetUrl } from '../lib/supabase'
+import { CatMark } from './Brand'
 import { Modal, cx } from './ui'
 
 export type PromoLike = Pick<Promo, 'title' | 'body' | 'image_path' | 'link_url' | 'starts_on' | 'ends_on'>
@@ -13,20 +14,22 @@ const today = () => seoulDate(serverNow())
 
 /** 링크 모양의 버튼 (바깥 주소·다른 화면으로 가는 것은 button 이 아니라 a 로 둔다) */
 export const linkButton = (tone: 'gold' | 'plain' = 'plain') => cx(
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm whitespace-nowrap transition-colors',
+  'oh-press inline-flex h-10 items-center justify-center gap-1.5 px-5 text-sm whitespace-nowrap',
   tone === 'gold'
-    ? 'sticker border-2 border-night bg-gold-400 font-bold text-night [--sticker:var(--gold-600)] hover:brightness-110'
-    : 'border-2 border-ink-600 bg-ink-800 font-medium text-ink-100 hover:border-ink-400 hover:bg-ink-700',
+    ? 'oh-wobble bg-gold-400 font-extrabold text-night hover:brightness-105'
+    : 'oh-wobble-2 bg-ink-850 font-bold text-ink-100 [--press:var(--drop)] hover:bg-ink-800',
 )
 
 /** 이미지가 없거나 불러오지 못했을 때의 포스터 자리: 제목을 크게 적는다 */
 function TextPoster({ title }: { title: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#3a3166_0%,#18282e_58%,#0d181c_100%)] p-3 text-center"
-    >
-      <span className="line-clamp-4 text-base leading-snug font-extrabold break-keep [overflow-wrap:anywhere] text-gold-300 sm:text-lg">{title}</span>
+    <span aria-hidden="true" className="absolute inset-0 flex flex-col bg-grape-700 text-center">
+      {/* 로고의 보라 바탕에 체크무늬 띠와 고양이 그림자 */}
+      <span className="checker-strip flex-none" />
+      <CatMark className="pointer-events-none absolute top-1/2 left-1/2 w-[130%] max-w-none -translate-x-1/2 -translate-y-[60%] text-night opacity-20" />
+      <span className="relative flex flex-1 items-center justify-center px-3 pb-8">
+        <span className="line-clamp-4 text-base leading-snug font-black break-keep [overflow-wrap:anywhere] text-paper sm:text-lg">{title}</span>
+      </span>
     </span>
   )
 }
@@ -49,10 +52,11 @@ export function PromoPoster({ promo, storeName, onOpen, className }: {
       type="button"
       onClick={onOpen}
       data-testid="promo-card"
-      data-theme="dark"
       aria-label={`${storeName ? `${storeName} ` : ''}${promo.title} 자세히 보기`}
-      className={cx('group relative block aspect-[3/4] w-full overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850 text-left hover:border-gold-500/60', className)}
+      className={cx('group relative block aspect-[3/4] w-full overflow-hidden oh-card text-left transition-transform duration-150 hover:-translate-y-0.5', className)}
     >
+      {/* 포스터 안쪽은 모드와 상관없이 늘 어둡다 (그림 위의 글자). 윤곽선과 그림자는 바깥 모드를 따른다 */}
+      <span data-theme="dark" className="absolute inset-0 block bg-night">
       {image
         ? <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         : <TextPoster title={promo.title} />}
@@ -61,6 +65,7 @@ export function PromoPoster({ promo, storeName, onOpen, className }: {
         {storeName && <span className="block truncate text-[11px] font-semibold text-gold-300">{storeName}</span>}
         {image && <span className="block truncate text-sm font-bold text-white">{promo.title}</span>}
         {period && <span className="block truncate font-num text-xs text-ink-200">{period}</span>}
+      </span>
       </span>
     </button>
   )

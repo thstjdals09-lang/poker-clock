@@ -6,7 +6,7 @@ import { CatMark, CheckerStrip, ThemeToggle, Wordmark } from '../../components/B
 import { Button, cx } from '../../components/ui'
 
 const link = ({ isActive }: { isActive: boolean }) =>
-  cx('rounded-full border-2 px-3.5 py-1 text-sm font-bold whitespace-nowrap', isActive ? 'border-ink-500 bg-ink-800 text-white' : 'border-transparent text-ink-300 hover:text-white')
+  cx('oh-wobble-2 border-2 px-3.5 py-1 text-sm font-extrabold whitespace-nowrap', isActive ? 'border-[color:var(--line)] bg-gold-400 text-night shadow-[2px_2px_0_0_var(--line)]' : 'border-transparent text-ink-300 hover:text-white')
 
 function Shell() {
   const auth = useAuth()

@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { PromoPoster, PromoViewer } from '../../components/Promo'
 import { LiveNote } from '../../components/status'
-import { Emblem, Star } from '../../components/Brand'
+import { Emblem, SectionTitle, Ticker } from '../../components/Brand'
 import { Button, EmptyState, ErrorNote, Input, Loading, Select, cx } from '../../components/ui'
 import { useClockFeed, useStatuses } from '../../data/hooks'
 import { seoulDate } from '../../data/promos'
@@ -28,10 +28,10 @@ const PROMO_FOLD = 6
 export function StoreLogo({ store, className }: { store: Pick<PublicStore, 'name' | 'logo_path'>; className?: string }) {
   const url = assetUrl('images', store.logo_path)
   return url ? (
-    <img src={url} alt="" className={cx('flex-none rounded-lg bg-ink-800 object-contain', className ?? 'size-10')} />
+    <img src={url} alt="" className={cx('oh-wobble-3 flex-none border-2 border-[color:var(--line)] bg-ink-900 object-contain', className ?? 'size-10')} />
   ) : (
-    <span aria-hidden="true" className={cx('flex flex-none items-center justify-center rounded-lg bg-ink-700 text-base font-bold text-gold-300', className ?? 'size-10')}>
-      {store.name.trim().slice(0, 1) || '♠'}
+    <span aria-hidden="true" className={cx('oh-wobble-3 flex flex-none items-center justify-center border-2 border-[color:var(--line)] bg-grape-500 text-base font-black text-paper', className ?? 'size-10')}>
+      {store.name.trim().slice(0, 1) || '*'}
     </span>
   )
 }
@@ -132,17 +132,20 @@ export default function Lobby() {
         <div className="mb-4 rounded-xl border-2 border-gold-500/40 bg-gold-400/10 px-4 py-2.5 text-sm text-gold-300" role="note">{notice}</div>
       )}
 
-      {/* 첫 화면의 얼굴: 둥근 로고와 한 줄 요약 */}
-      <div className="mb-6 flex flex-col items-center gap-3 sm:flex-row sm:gap-7">
-        <Emblem className="w-52 flex-none sm:w-60 lg:w-72" />
+      {/* 첫 화면의 얼굴: 둥근 로고, 큰 제목, 흘러가는 띠 */}
+      <div className="mb-5 flex flex-col items-center gap-4 sm:flex-row sm:gap-8">
+        <Emblem className="w-56 flex-none sm:w-64 lg:w-80" />
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">홀덤 매장 · 오늘의 게임</h1>
-          <p className="mt-1.5 text-sm text-ink-300" data-testid="lobby-summary">
+          <h1 className="text-[28px] leading-tight font-black tracking-tight text-white sm:text-4xl lg:text-[44px]">
+            홀덤 매장 · <span className="oh-mark">오늘의 게임</span>
+          </h1>
+          <p className="mt-2.5 text-sm font-medium text-ink-300 sm:text-base" data-testid="lobby-summary">
             매장 {stores.length}곳 · 진행 중인 게임 {liveCount}개 · 이벤트 {livePromos.length}개
           </p>
           <LiveNote live={feed.live} error={feed.error} className="mt-3" />
         </div>
       </div>
+      <Ticker className="-mx-4 mb-6 sm:mx-0" />
 
       <div className="mb-6 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
         <Input
@@ -156,14 +159,14 @@ export default function Lobby() {
           <option value="">모든 매장</option>
           {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
-        <div className="flex rounded-xl border-2 border-ink-600 bg-ink-900 p-0.5" role="group" aria-label="게임 상태로 걸러 보기">
+        <div className="flex rounded-xl border-2 border-[color:var(--line-soft)] bg-ink-900 p-0.5" role="group" aria-label="게임 상태로 걸러 보기">
           {FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
               aria-pressed={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={cx('h-8 flex-1 rounded-lg px-3 text-sm font-bold whitespace-nowrap', filter === f.id ? 'bg-gold-400 text-night' : 'text-ink-300 hover:text-white')}
+              className={cx('h-8 flex-1 rounded-lg px-3 text-sm font-extrabold whitespace-nowrap', filter === f.id ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:text-white')}
             >
               {f.label}
             </button>
@@ -173,10 +176,8 @@ export default function Lobby() {
 
       {promos.length > 0 && (
         <section className="mb-8" aria-labelledby="lobby-promos" data-testid="promo-section">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="lobby-promos" className="flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg">
-              <Star />이벤트 · 홍보 <span className="ml-1 font-num text-sm font-normal text-ink-300">{promos.length}</span>
-            </h2>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <SectionTitle id="lobby-promos" count={promos.length}>이벤트 · 홍보</SectionTitle>
             {promos.length > PROMO_FOLD && (
               <button type="button" className="text-sm font-semibold text-gold-300 hover:underline" aria-expanded={allPromos} onClick={() => setAllPromos((v) => !v)} data-testid="promo-more">
                 {allPromos ? '접기' : '전체 보기 ›'}
@@ -194,9 +195,7 @@ export default function Lobby() {
       )}
 
       <section aria-labelledby="lobby-stores">
-        <h2 id="lobby-stores" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg">
-          <Star />매장별 게임 <span className="ml-1 font-num text-sm font-normal text-ink-300">{groups.length}</span>
-        </h2>
+        <SectionTitle id="lobby-stores" count={groups.length} className="mb-4">매장별 게임</SectionTitle>
         {stores.length === 0 ? (
           <EmptyState title="등록된 매장이 아직 없습니다" description="매장이 등록되면 이곳에 매장 정보와 게임, 이벤트가 표시됩니다." />
         ) : groups.length === 0 ? (
@@ -204,15 +203,15 @@ export default function Lobby() {
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {groups.map(({ store, clocks, total }) => (
-              <section key={store.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850" data-testid="store-card">
-                <Link to={`/s/${store.slug}`} className="flex items-center gap-3 border-b border-ink-700 px-4 py-3 hover:bg-ink-800" aria-label={`${store.name} 매장 정보 보기`}>
+              <section key={store.id} className="flex min-w-0 flex-col overflow-hidden oh-card" data-testid="store-card">
+                <Link to={`/s/${store.slug}`} className="flex items-center gap-3 border-b-2 border-[color:var(--line)] px-4 py-3 hover:bg-ink-800" aria-label={`${store.name} 매장 정보 보기`}>
                   <StoreLogo store={store} className="size-12" />
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-base font-bold text-white">{store.name}</h3>
                     {store.address && <p className="truncate text-xs text-ink-300">{store.address}</p>}
                     {store.hours && <p className="truncate text-xs text-ink-400">{store.hours.split('\n')[0]}</p>}
                   </div>
-                  <span className="flex-none text-xs text-ink-300">매장 정보 ›</span>
+                  <span className="oh-wobble-2 flex-none border-2 border-[color:var(--line-soft)] px-2.5 py-0.5 text-xs font-bold text-ink-200">매장 정보 ›</span>
                 </Link>
                 {clocks.length === 0 ? (
                   <p className="flex-1 px-4 py-6 text-center text-sm text-ink-400">

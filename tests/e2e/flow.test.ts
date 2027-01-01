@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { Browser, BrowserContext, Locator, Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { adminClient, makeStore } from '../api/helpers.ts'
-import { appUrl, launch, newPage, seconds, shot, signIn } from './helpers.ts'
+import { appUrl, closeNotice, launch, newPage, seconds, shot, signIn } from './helpers.ts'
 
 const tag = randomUUID().slice(0, 6)
 const S = { name: `강남 홀덤 ${tag}`, slug: `gangnam-${tag}`, id: `gangnam${tag}`, pw: `pw-${tag}-12345` }
@@ -40,8 +40,14 @@ describe('화면 전체 흐름', () => {
   test('손님은 로그인 없이 첫 화면을 보고, 운영 화면 주소를 넣어도 로그인 화면만 나온다', async () => {
     await guest.page.goto(appUrl('/'))
     await guest.page.getByRole('searchbox').or(guest.page.getByLabel('매장 이름 또는 게임 이름 검색')).first().waitFor()
-    for (const [path, heading] of [['/store', '매장 로그인'], ['/store/clocks', '매장 로그인'], ['/store/settings', '매장 로그인'], ['/admin', '관리자 로그인'], ['/admin/settings', '관리자 로그인']] as const) {
+    for (const [path, login, heading] of [
+      ['/store', '/store/login', '매장 로그인'], ['/store/clocks', '/store/login', '매장 로그인'], ['/store/settings', '/store/login', '매장 로그인'],
+      ['/admin', '/admin/login', '관리자 로그인'], ['/admin/settings', '/admin/login', '관리자 로그인'],
+    ] as const) {
       await guest.page.goto(appUrl(path))
+      // 로그인 화면으로 돌려보내진 것을 주소로도 확인한다. 앞 주소에서 이미 떠 있던 로그인 화면만 보고
+      // 다음 주소로 넘어가면, 늦게 도착한 앞 주소의 돌려보내기가 다음 주소를 덮어쓴다
+      await guest.page.waitForURL((url) => url.hash === `#${login}`, { timeout: 10_000 })
       await guest.page.getByRole('heading', { name: heading }).waitFor()
     }
     // 손님 브라우저에는 로그인 정보가 저장돼 있지 않다
@@ -314,7 +320,7 @@ describe('화면 전체 흐름', () => {
     await fields.nth(1).fill('new-pass-98765')
     await fields.nth(2).fill('new-pass-98765')
     await page.getByTestId('password-save').click()
-    await page.getByRole('alert').filter({ hasText: '지금 비밀번호가 맞지 않습니다' }).waitFor()
+    await closeNotice(page, '지금 비밀번호가 맞지 않습니다')
 
     await fields.nth(0).fill(S.pw)
     await page.getByTestId('password-save').click()

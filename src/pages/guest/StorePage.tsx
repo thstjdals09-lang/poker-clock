@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { PromoPoster, PromoViewer, linkButton } from '../../components/Promo'
 import { LiveNote } from '../../components/status'
-import { Star } from '../../components/Brand'
+import { SectionTitle } from '../../components/Brand'
 import { Button, EmptyState, ErrorNote, Loading } from '../../components/ui'
 import { useClockFeed } from '../../data/hooks'
 import { cleanLinks, mapLinks, seoulDate, telHref } from '../../data/promos'
@@ -30,11 +30,11 @@ function StoreInfo({ store }: { store: PublicStore }) {
   const empty = !maps && store.phone.trim() === '' && store.hours.trim() === '' && links.length === 0
   return (
     <section aria-labelledby="store-info" data-testid="store-info">
-      <h2 id="store-info" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg"><Star />매장 정보</h2>
+      <SectionTitle id="store-info" className="mb-4">매장 정보</SectionTitle>
       {empty ? (
         <p className="rounded-xl border border-dashed border-ink-600 px-4 py-6 text-center text-sm text-ink-400">매장에서 아직 안내 정보를 등록하지 않았습니다.</p>
       ) : (
-        <dl className="divide-y divide-ink-700 overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850">
+        <dl className="divide-y divide-ink-700 overflow-hidden oh-card">
           {maps && (
             <InfoRow label="주소" testid="store-address">
               <p className="break-words">{store.address}</p>
@@ -97,11 +97,11 @@ export default function StorePage() {
 
   return (
     <div>
-      <Link to="/" className="text-sm text-ink-300 hover:text-white">‹ 전체 매장</Link>
+      <Link to="/" className="text-sm font-semibold text-ink-300 underline-offset-4 hover:text-white hover:underline">‹ 전체 매장</Link>
       <header className="mt-3 mb-6 flex flex-wrap items-start gap-4">
         <StoreLogo store={store} className="size-16 text-2xl sm:size-20" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold break-words text-white sm:text-2xl">{store.name}</h1>
+          <h1 className="text-2xl leading-tight font-black tracking-tight break-words text-white sm:text-4xl">{store.name}</h1>
           {store.description && <p className="mt-1.5 text-sm leading-relaxed break-words whitespace-pre-line text-ink-200" data-testid="store-description">{store.description}</p>}
         </div>
         <LiveNote live={feed.live} error={feed.error} />
@@ -112,13 +112,11 @@ export default function StorePage() {
 
         <div className="min-w-0 space-y-8">
           <section aria-labelledby="store-games" data-testid="store-games">
-            <h2 id="store-games" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg"><Star />
-              오늘의 게임 <span className="ml-1 font-num text-sm font-normal text-ink-300">{feed.clocks.length}</span>
-            </h2>
+            <SectionTitle id="store-games" count={feed.clocks.length} className="mb-4">오늘의 게임</SectionTitle>
             {feed.clocks.length === 0 ? (
               <p className="rounded-xl border border-dashed border-ink-600 px-4 py-8 text-center text-sm text-ink-400">지금 열린 게임이 없습니다. 게임이 시작되면 이곳에 표시됩니다.</p>
             ) : (
-              <ul className="divide-y divide-ink-700 overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850">
+              <ul className="divide-y divide-ink-700 overflow-hidden oh-card">
                 {feed.clocks.map((c) => (
                   <li key={c.id}>
                     <Link to={`/c/${c.id}`} className="block hover:bg-ink-800" aria-label={`${c.name} ${c.label} 진행 상황 보기`}>
@@ -131,9 +129,7 @@ export default function StorePage() {
           </section>
 
           <section aria-labelledby="store-promos" data-testid="promo-section">
-            <h2 id="store-promos" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg"><Star />
-              이벤트 · 홍보 <span className="ml-1 font-num text-sm font-normal text-ink-300">{promos.length}</span>
-            </h2>
+            <SectionTitle id="store-promos" count={promos.length} className="mb-4">이벤트 · 홍보</SectionTitle>
             {promos.length === 0 ? (
               <p className="rounded-xl border border-dashed border-ink-600 px-4 py-8 text-center text-sm text-ink-400">등록된 이벤트·홍보물이 없습니다.</p>
             ) : (

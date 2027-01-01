@@ -100,8 +100,11 @@
   --red-200: #fecaca;
   --red-300: #fca5a5;
   --red-400: #f87171;
-  --glow-a: rgb(119 108 166 / 0.2);
-  --glow-b: rgb(240 162 58 / 0.1);
+  /* 윤곽선은 둥근 로고처럼 크림색, 칸 뒤의 그림자는 로고의 보라 */
+  --line: #ebe3cd;
+  --line-soft: #4d6168;
+  --drop: #564b8a;
+  --grain: 0.05;
   color: var(--ink-100);
 }
 
@@ -142,8 +145,11 @@
   --red-200: #8f1d17;
   --red-300: #b3261e;
   --red-400: #d33a31;
-  --glow-a: rgb(119 108 166 / 0.16);
-  --glow-b: rgb(240 162 58 / 0.18);
+  /* 윤곽선은 흰 바탕 로고처럼 검정, 칸 뒤의 그림자는 로고의 파랑 */
+  --line: #091114;
+  --line-soft: #a89e86;
+  --drop: #6faac8;
+  --grain: 0.07;
   color: var(--ink-100);
 }
 
@@ -153,12 +159,7 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  /* 로고의 보라와 주황이 위쪽에서 옅게 번진다 */
-  background:
-    radial-gradient(56rem 26rem at 0% -8rem, var(--glow-a), transparent 70%),
-    radial-gradient(44rem 22rem at 100% -6rem, var(--glow-b), transparent 70%),
-    var(--ink-950);
-  background-attachment: fixed;
+  background: var(--ink-950);
   font-family: var(--font-sans);
   letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
@@ -200,14 +201,94 @@ input[type='number'] {
   background: transparent;
 }
 
+/* 종이 질감: 아주 옅은 알갱이를 바탕에 깐다 (단색 바탕의 매끈한 느낌을 없앤다) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 /* 로고 고양이의 체크무늬로 만든 띠 (두 줄). 머리줄 아래 등에 쓴다 */
 .checker-strip {
   height: 10px;
   background: conic-gradient(var(--ink-100) 25%, transparent 0 50%, var(--ink-100) 0 75%, transparent 0) 0 0 / 10px 10px;
 }
-/* 스티커처럼 아래로 떨어지는 단단한 그림자 */
-.sticker {
-  box-shadow: 0 3px 0 0 var(--sticker, #091114);
+
+/*
+ * 누르는 것과 칸의 모양. 로고의 굵은 윤곽선과 스티커 느낌을 따른다.
+ * 바탕으로 삼은 오픈소스 (docs/DESIGN.md 에 출처):
+ *  - 굵은 테두리 + 단단한 그림자, 누르면 그림자 쪽으로 들어가는 버튼: neobrutalism components (MIT)
+ *  - 손으로 그린 듯 조금씩 어긋난 모서리: PaperCSS 의 border-style (ISC)
+ */
+@layer components {
+  /* 손그림 모서리 세 가지. 같은 모양이 나란히 놓이지 않게 섞어 쓴다 */
+  .oh-wobble { border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+  .oh-wobble-2 { border-radius: 15px 255px 15px 225px / 225px 15px 255px 15px; }
+  .oh-wobble-3 { border-radius: 125px 10px 20px 185px / 25px 205px 205px 25px; }
+
+  /* 누르는 것: 윤곽선 + 오른쪽 아래로 떨어지는 그림자. 올리면 조금, 누르면 끝까지 들어간다 */
+  .oh-press {
+    border: 2px solid var(--line);
+    box-shadow: 3px 3px 0 0 var(--press, var(--line));
+    transition: transform 90ms ease-out, box-shadow 90ms ease-out, background-color 120ms, filter 120ms;
+  }
+  .oh-press:hover:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 0 var(--press, var(--line));
+  }
+  .oh-press:active:not(:disabled),
+  .oh-press[aria-pressed='true'] {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 0 var(--press, var(--line));
+  }
+  .oh-press:disabled {
+    box-shadow: 1px 1px 0 0 var(--press, var(--line));
+  }
+
+  /* 칸: 윤곽선 + 색 그림자 (다크는 보라, 라이트는 파랑) */
+  .oh-card {
+    border: 2px solid var(--line);
+    border-radius: 18px;
+    background: var(--ink-850);
+    box-shadow: 4px 4px 0 0 var(--drop);
+  }
+
+  /* 제목 딱지: 주황 스티커를 살짝 기울여 붙인 모양 */
+  .oh-tag {
+    display: inline-block;
+    padding: 0.1em 0.6em 0.15em;
+    border: 2px solid var(--line);
+    background: var(--gold-400);
+    color: #091114;
+    box-shadow: 2px 2px 0 0 var(--line);
+    transform: rotate(-1.5deg);
+  }
+
+  /* 형광펜으로 그은 듯한 밑줄 */
+  .oh-mark {
+    background: linear-gradient(transparent 58%, color-mix(in oklab, var(--gold-400) 75%, transparent) 58% 92%, transparent 92%);
+    padding: 0 0.12em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* 옆으로 흘러가는 띠 */
+  .oh-ticker {
+    display: flex;
+    width: max-content;
+    animation: oh-ticker 38s linear infinite;
+  }
+}
+@keyframes oh-ticker {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oh-ticker { animation: none; }
+  .oh-press { transition: none; }
 }
 ::selection {
   background: var(--gold-400);
@@ -219,10 +300,6 @@ input[type='number'] {
   cursor: none !important;
 }
 
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }

@@ -1,10 +1,10 @@
 // 다크·라이트 모드와 로고:
 // 기기 설정을 따라 열리고, 버튼으로 바꾸면 기억되며, 두 모드 모두 글자가 읽히고 넘치지 않는지 본다.
-// 클락 화면처럼 늘 어두워야 하는 곳과, 성공 알림이 화면에 뜨지 않는 것도 여기서 확인한다.
+// 클락 화면처럼 늘 어두워야 하는 곳과, 성공 알림이 화면에 뜨지 않는 것, 오류가 아래쪽 상자가 아니라 창으로 뜨는 것도 여기서 확인한다.
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { adminClient, makeStore, rpc, type ApiStore } from '../api/helpers.ts'
-import { appUrl, launch, lowContrast, newPage, overflowX, shot, signIn } from './helpers.ts'
+import { appUrl, closeNotice, launch, lowContrast, newPage, overflowX, shot, signIn } from './helpers.ts'
 
 type Win = { context: BrowserContext; page: Page; errors: string[] }
 
@@ -189,6 +189,66 @@ describe.each([{ scheme: 'dark' as const }, { scheme: 'light' as const }])('$sch
     await op.page.reload()
     await input.waitFor()
     expect(await input.inputValue(), '저장은 실제로 됐다').toBe(phone)
+    op.errors.length = 0
+  })
+
+  test('오류는 아래쪽 상자가 아니라 가운데 창으로 뜨고, 확인을 눌러야 닫힌다', async () => {
+    const page = op.page
+    await page.goto(appUrl('/store/settings'))
+    await page.getByTestId('link-add').click()
+    await page.getByLabel('링크 1 이름').fill('나쁜 링크')
+    await page.getByLabel('링크 1 주소').fill('javascript:alert(1)')
+    await page.getByTestId('store-save').click()
+
+    const notice = page.getByTestId('notice')
+    await notice.waitFor({ timeout: 8000 })
+    expect(await notice.getAttribute('data-tone')).toBe('error')
+    expect(await notice.getByRole('alert').innerText()).toContain('링크의 주소를 확인해 주세요')
+    const win = page.getByRole('dialog')
+    expect(await win.count(), '창은 하나만').toBe(1)
+    expect(await win.getByRole('heading').innerText()).toBe('확인해 주세요')
+
+    /** 창의 가운데가 화면 가운데에서 얼마나 벗어났는지 (화면 크기에 대한 비율) */
+    const offCenter = async () => {
+      const box = (await win.boundingBox())!
+      const size = page.viewportSize()!
+      return Math.max(Math.abs(box.x + box.width / 2 - size.width / 2) / size.width, Math.abs(box.y + box.height / 2 - size.height / 2) / size.height)
+    }
+    expect(await offCenter(), '창이 화면 가운데에 있다').toBeLessThan(0.05)
+    // 화면 아래에 붙어 뜨는 상자는 없다: 알림 글은 창 안에만 있다
+    const outside = await page.evaluate(`[...document.querySelectorAll('[role="alert"], [role="status"]')].filter((el) => {
+      const box = el.getBoundingClientRect()
+      return box.width > 2 && box.height > 2 && !el.closest('[role="dialog"]')
+    }).length`)
+    expect(outside, '창 밖에 보이는 알림').toBe(0)
+    // 바로 Enter 로 닫을 수 있게 확인 버튼에 포커스가 있다
+    expect(await page.evaluate(`document.activeElement && document.activeElement.getAttribute('data-testid')`)).toBe('notice-ok')
+    expect(await lowContrast(page), `${scheme} 오류 창: 바탕과 구별이 안 되는 글자`).toEqual([])
+
+    // 예전 상자는 6초 뒤 저절로 사라졌다. 창은 읽고 닫을 때까지 남아 있다
+    await page.waitForTimeout(6500)
+    expect(await notice.count(), '저절로 닫히지 않는다').toBe(1)
+    await shot(page, `theme-${scheme}-notice`)
+
+    // 휴대폰에서도 아래에 붙지 않고 가운데에 뜬다
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await offCenter(), '휴대폰에서도 화면 가운데').toBeLessThan(0.05)
+    expect(await overflowX(page), '휴대폰에서 가로로 넘치지 않는다').toBeLessThanOrEqual(0)
+    await shot(page, `theme-${scheme}-notice-390`)
+    await page.setViewportSize({ width: 1366, height: 768 })
+
+    // Esc 로도 닫히고, 닫히면 뒤의 화면을 다시 쓸 수 있다
+    await page.keyboard.press('Escape')
+    await notice.waitFor({ state: 'detached', timeout: 5000 })
+    expect(await win.count()).toBe(0)
+    // 다시 저장하면 다시 뜨고, 확인 버튼으로 닫힌다
+    await page.getByTestId('store-save').click()
+    await closeNotice(page, '링크의 주소를 확인해 주세요')
+    await page.getByRole('button', { name: '링크 1 빼기' }).click()
+
+    // 막힌 저장은 개발자 도구에도 한 줄씩 남는다. 그 밖의 오류는 없어야 한다
+    expect(op.errors.length).toBe(2)
+    expect(op.errors.every((line) => line.includes('링크의 주소를 확인해 주세요'))).toBe(true)
     op.errors.length = 0
   })
 

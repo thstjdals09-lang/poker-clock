@@ -15,6 +15,7 @@
 - 화면을 다시 올릴 때: GitHub 의 Actions → Deploy → Run workflow (또는 `gh workflow run deploy-pages.yml`). 코드를 푸시한다고 저절로 올라가지는 않는다.
 - 서버 주소와 공개용 열쇠(anon)는 GitHub 저장소 변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)에 넣어 두었다. 자동 정지 방지(`keep-alive.yml`)와 GitHub Pages 배포가 이 값을 쓴다.
 - DB 비밀번호, 최고 관리자(`admin`)의 비밀번호, 발급한 매장 3곳(`store1` ~ `store3`)의 처음 비밀번호는 이 PC 의 `.env.deploy.local` 에만 있다(git 에 올라가지 않는다). 처음 로그인한 뒤 바꾼다.
+- 테스트용 계정 두 개를 따로 만들었다(2027-01-01, 사용자 요청): 매장 운영자 `teststore`(매장 `테스트 매장`, 주소 `test-store`, 예시 게임 2개)와 최고 관리자 `testadmin`. 비밀번호는 같은 파일의 `TEST_STORE_PASSWORD`, `TEST_ADMIN_PASSWORD` 에 있다. `테스트 매장`은 손님 화면 목록에도 보이므로, 실제 손님에게 알리기 전에 관리자 화면에서 지우거나 매장 설정에서 목록 표시를 끈다. `testadmin` 은 화면에서 지울 수 없어 Supabase 대시보드(Authentication → Users)에서 지운다.
 - DB 를 고쳤을 때(마이그레이션 추가): `npx supabase db push --remote` 를 먼저 하고 화면을 올린다. 새 화면이 새 DB 함수를 부르기 때문이다.
 - 무료 요금제는 계정 전체에서 켜진 프로젝트가 2개까지다. 자리를 만들려고 `holdem-ar` 프로젝트를 정지했다(대시보드에서 다시 켤 수 있다. 다시 켜려면 다른 프로젝트 하나를 정지해야 한다).
 - 대시보드에서 직접 해야 하는 것 하나가 남았다: **Realtime → Settings → "Allow public access" 끄기.** 이 서비스는 권한을 확인하는 비공개 채널만 쓴다. 켜져 있어도 공개 채널로는 아무 신호도 보내지 않으므로 새는 정보는 없지만, 끄는 편이 깔끔하다.

@@ -39,6 +39,19 @@ export async function signIn(page: Page, role: 'store' | 'admin', loginId: strin
   await page.getByRole('button', { name: '로그인' }).click()
 }
 
+/**
+ * 오류·안내 창: 그 글이 창으로 떴는지 확인하고 "확인"을 눌러 닫는다.
+ * (오류와 안내는 화면 아래 상자가 아니라 창으로 뜬다. 닫지 않으면 뒤의 화면을 누를 수 없다.)
+ */
+export async function closeNotice(page: Page, text: string, tone: 'error' | 'info' = 'error') {
+  const notice = page.getByTestId('notice').filter({ hasText: text })
+  await notice.waitFor({ timeout: 8000 })
+  const shown = await notice.getAttribute('data-tone')
+  if (shown !== tone) throw new Error(`알림 창의 종류가 ${tone} 이어야 하는데 ${shown} 입니다: ${text}`)
+  await page.getByTestId('notice-ok').click()
+  await notice.waitFor({ state: 'detached', timeout: 5000 })
+}
+
 export const shot = (page: Page, name: string) => page.screenshot({ path: join(shotsDir, `${name}.png`) })
 
 /** "12:34" 또는 "1:02:03" → 초 */

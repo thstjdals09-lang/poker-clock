@@ -125,7 +125,7 @@ export default function Structures() {
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {list.map((s) => (
-            <li key={s.id} className="flex flex-col rounded-2xl border-2 border-ink-700 bg-ink-850 p-4" data-testid="structure-card">
+            <li key={s.id} className="flex flex-col oh-card p-4" data-testid="structure-card">
               <div className="flex flex-wrap items-center gap-2">
                 <Link to={`/store/structures/${s.id}`} className="truncate text-base font-bold text-white hover:text-gold-300">{s.name}</Link>
                 {s.is_default && <Badge tone="gold">기본</Badge>}

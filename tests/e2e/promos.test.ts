@@ -3,7 +3,7 @@
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { adminClient, client, makeStore, rpc, stack, type ApiStore } from '../api/helpers.ts'
-import { appUrl, launch, newPage, overflowX, shot, signIn } from './helpers.ts'
+import { appUrl, closeNotice, launch, newPage, overflowX, shot, signIn } from './helpers.ts'
 
 let browser: Browser
 let store: ApiStore
@@ -116,7 +116,7 @@ describe('매장 안내 정보', () => {
     await page.getByLabel('링크 1 주소').fill('javascript:alert(1)')
     expect(await page.getByLabel('링크 1 주소').getAttribute('aria-invalid')).toBe('true')
     await page.getByTestId('store-save').click()
-    await page.getByRole('alert').filter({ hasText: '링크의 주소를 확인해 주세요' }).first().waitFor({ timeout: 8000 })
+    await closeNotice(page, '링크의 주소를 확인해 주세요')
     expect((await store.c.from('stores').select('phone, links').eq('id', store.storeId).single()).data).toEqual({ phone: '', links: [] })
     // 막힌 저장은 개발자 도구에도 한 줄 남는다. 그 밖의 오류는 없어야 한다.
     expect(op.errors.length).toBe(1)

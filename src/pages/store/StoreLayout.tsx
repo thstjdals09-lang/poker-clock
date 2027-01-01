@@ -52,8 +52,8 @@ function Shell({ children }: { children: ReactNode }) {
 
   const item = ({ isActive }: { isActive: boolean }) =>
     cx(
-      'rounded-xl border-2 px-3 py-1.5 text-sm font-semibold whitespace-nowrap',
-      isActive ? 'border-gold-400/60 bg-gold-400/15 text-gold-300' : 'border-transparent text-ink-200 hover:bg-ink-800 hover:text-white',
+      'oh-wobble-2 border-2 px-3 py-1.5 text-sm font-bold whitespace-nowrap',
+      isActive ? 'border-[color:var(--line)] bg-gold-400 text-night shadow-[2px_2px_0_0_var(--line)]' : 'border-transparent text-ink-200 hover:bg-ink-800 hover:text-white',
     )
 
   return (
@@ -74,7 +74,7 @@ function Shell({ children }: { children: ReactNode }) {
               </div>
             </div>
             <div className="flex flex-none items-center gap-2 lg:mt-3">
-              <a href={`#/s/${store.slug}`} target="_blank" rel="noreferrer" className="rounded-lg border-2 border-ink-600 px-2.5 py-1 text-xs font-semibold text-ink-200 hover:border-ink-400 hover:bg-ink-800">손님 화면</a>
+              <a href={`#/s/${store.slug}`} target="_blank" rel="noreferrer" className="oh-press oh-wobble-2 bg-ink-850 px-2.5 py-1 text-xs font-bold text-ink-100 [--press:var(--drop)]">손님 화면</a>
               <ThemeToggle className="size-8" />
               <Button size="sm" variant="ghost" onClick={() => void auth.signOut()}>로그아웃</Button>
             </div>

@@ -80,6 +80,31 @@ export function CheckerStrip({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cx('checker-strip', className)} />
 }
 
+/** 옆으로 흘러가는 로고 띠 (꾸밈). 움직임을 줄이도록 설정한 기기에서는 멈춰 있다 */
+export function Ticker({ className }: { className?: string }) {
+  // 같은 줄을 두 번 이어 붙여 끊김 없이 돈다
+  const row = (
+    <span className="flex flex-none items-center gap-10 pr-10">
+      {Array.from({ length: 6 }, (_, i) => <Wordmark key={i} part="compact" className="h-[10px] flex-none" />)}
+    </span>
+  )
+  return (
+    <div aria-hidden="true" className={cx('overflow-hidden border-y-2 border-[color:var(--line)] bg-gold-400 py-2 text-night', className)}>
+      <div className="oh-ticker">{row}{row}</div>
+    </div>
+  )
+}
+
+/** 구역 제목: 주황 딱지를 살짝 기울여 붙인 모양. 옆에 개수를 적을 수 있다 */
+export function SectionTitle({ id, children, count, className }: { id?: string; children: string; count?: number; className?: string }) {
+  return (
+    <h2 id={id} className={cx('flex items-center gap-2.5 text-base font-black tracking-tight sm:text-lg', className)}>
+      <span className="oh-tag oh-wobble-3">{children}</span>
+      {count !== undefined && <span className="font-num text-base font-semibold text-ink-300">{count}</span>}
+    </h2>
+  )
+}
+
 /** 다크·라이트 모드 바꾸기. 고른 모드는 이 브라우저에 기억된다 */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useTheme()
@@ -94,7 +119,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       data-testid="theme-toggle"
       data-theme-now={theme}
       className={cx(
-        'inline-flex size-9 flex-none items-center justify-center rounded-full border-2 border-ink-600 bg-ink-800 text-ink-100 hover:border-gold-400 hover:text-gold-300',
+        'oh-press inline-flex size-9 flex-none items-center justify-center rounded-full bg-ink-850 text-ink-100 [--press:var(--drop)]',
         className,
       )}
     >

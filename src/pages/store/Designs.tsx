@@ -85,7 +85,7 @@ export default function Designs() {
           {q.data.map((d) => {
             const isDefault = store.default_design_id === d.id
             return (
-              <li key={d.id} className="flex flex-col rounded-2xl border-2 border-ink-700 bg-ink-850 p-3" data-testid="design-card">
+              <li key={d.id} className="flex flex-col oh-card p-3" data-testid="design-card">
                 <Link to={`/store/designs/${d.id}`} className="block aspect-video overflow-hidden rounded-lg" aria-label={`${d.name} 편집`}>
                   <ClockFace clock={clock} design={sanitizeDesign(d.config)} compact />
                 </Link>

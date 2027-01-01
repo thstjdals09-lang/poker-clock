@@ -47,6 +47,52 @@ describe('실시간 신호', () => {
     expect(sent.filter((m) => m.event === 'refresh').map((m) => m.topic).sort()).toEqual(['lobby', `store:${s.storeId}`].sort())
   })
 
+  it('비공개 클락은 숨김을 바꾸거나 지워도 공개 채널에 id 가 나가지 않는다', async () => {
+    const { clock_id, tournament_id } = await makeTournament(s, { is_public: false })
+    const t = await mark()
+    await s.user.q(`update public.tournament_clocks set is_hidden = true where id = $1`, [clock_id])
+    await s.user.q(`update public.tournament_clocks set is_hidden = false where id = $1`, [clock_id])
+    await s.user.q(`delete from public.tournaments where id = $1`, [tournament_id])
+    const sent = await topicsSince(t)
+    const publicTopics = sent.filter((m) => m.topic === 'lobby' || m.topic.startsWith('store:'))
+    expect(publicTopics.filter((m) => JSON.stringify(m.payload).includes(clock_id))).toEqual([])
+    expect(sent.some((m) => m.topic === `clock:${clock_id}`)).toBe(true)
+  })
+
+  it('공개 클락의 숨김 전환과 토너먼트 삭제는 목록 화면에 알린다', async () => {
+    const { clock_id, tournament_id } = await makeTournament(s)
+    let t = await mark()
+    await s.user.q(`update public.tournament_clocks set is_hidden = true where id = $1`, [clock_id])
+    expect((await topicsSince(t, clock_id)).map((m) => m.topic)).toContain('lobby')
+    t = await mark()
+    await s.user.q(`delete from public.tournaments where id = $1`, [tournament_id])
+    const sent = await topicsSince(t)
+    expect(sent.filter((m) => m.event === 'refresh').map((m) => m.topic).sort()).toEqual(['lobby', `store:${s.storeId}`].sort())
+  })
+
+  it('디자인·영상·매장 정보 변경은 클락 행을 건드리지 않고 매장 번호만 올린다', async () => {
+    const { clock_id } = await makeTournament(s)
+    const state = async () => (await guest().rpc<any[]>('public_clock_states', { p_ids: [clock_id] }))[0]
+    const before = await state()
+    const [{ id: design }] = await s.user.q<{ id: string }>(
+      `insert into public.designs (store_id, name) values ($1, 'D') returning id`, [s.storeId])
+    let t = await mark()
+    await s.user.q(`update public.designs set config = '{"bgColor":"#000000"}' where id = $1`, [design])
+    let after = await state()
+    expect(after.assets_rev).toBe(before.assets_rev + 1)
+    expect([after.version, after.meta_rev]).toEqual([before.version, before.meta_rev])
+    let sent = await topicsSince(t)
+    expect(sent.map((m) => `${m.topic}/${m.event}`).sort()).toEqual(
+      [`ops:${s.storeId}/change`, `ops:${s.storeId}/change`, `store:${s.storeId}/refresh`].sort())
+
+    t = await mark()
+    await s.user.q(`update public.stores set name = '새 매장 이름' where id = $1`, [s.storeId])
+    after = await state()
+    expect(after.assets_rev).toBe(before.assets_rev + 2)
+    sent = await topicsSince(t)
+    expect(sent.map((m) => m.topic)).toContain('lobby')
+  })
+
   it('클락을 지우면 목록에서도 지워지도록 알린다', async () => {
     const { clock_id } = await makeTournament(s)
     const t = await mark()
@@ -144,6 +190,14 @@ describe('파일 저장소 권한', () => {
     expect(usage.quota_bytes).toBe(1048576)
     expect(usage.used_bytes).toBeGreaterThan(usage.quota_bytes)
     await expect(put(a.user, 'images', `${a.storeId}/more.png`)).rejects.toThrow(/row-level security/)
+    // 덮어쓰기·이름 바꾸기도 막힌다 (지워서 공간을 비워야 한다)
+    await expect(a.user.q(`update storage.objects set metadata = '{"size": 5}' where name = $1`, [`${a.storeId}/logo.png`]))
+      .rejects.toThrow(/row-level security/)
+    await expect(a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/renamed.png`, `${a.storeId}/logo.png`]))
+      .rejects.toThrow(/row-level security/)
+    await a.user.q(`delete from storage.objects where name = $1`, [`${a.storeId}/big.mp4`])
+    await a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/renamed.png`, `${a.storeId}/logo.png`])
+    await a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/logo.png`, `${a.storeId}/renamed.png`])
     // 다른 매장은 영향 없다
     await put(b.user, 'images', `${b.storeId}/ok.png`)
   })
@@ -154,6 +208,10 @@ describe('파일 저장소 권한', () => {
     try {
       await expect(put(b.user, 'videos', `${b.storeId}/v.mp4`)).rejects.toThrow(/row-level security/)
       await put(b.user, 'images', `${b.storeId}/still-ok.png`)
+      // 이미 있는 영상을 덮어쓰는 것도 막힌다
+      await sql(`insert into storage.objects (bucket_id, name, metadata) values ('videos', $1, '{"size": 10}')`, [`${b.storeId}/old.mp4`])
+      await expect(b.user.q(`update storage.objects set metadata = '{"size": 20}' where name = $1`, [`${b.storeId}/old.mp4`]))
+        .rejects.toThrow(/row-level security/)
     } finally {
       await admin.rpc('admin_set_setting', { p_key: 'allow_video_upload', p_value: true })
     }

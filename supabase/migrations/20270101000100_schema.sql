@@ -16,6 +16,7 @@ create table public.stores (
   is_listed boolean not null default true,   -- 매장이 스스로 손님 목록 노출을 정한다
   default_design_id uuid,
   storage_quota_mb int not null default 200 check (storage_quota_mb between 0 and 100000),
+  assets_rev int not null default 1,         -- 매장 정보·디자인·영상이 바뀌면 +1 (화면이 다시 읽는 기준)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

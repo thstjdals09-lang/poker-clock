@@ -18,7 +18,8 @@ create function app.store_public_json(s public.stores) returns jsonb
 language sql immutable set search_path = '' as $$
   select jsonb_build_object(
     'id', s.id, 'slug', s.slug, 'name', s.name,
-    'description', s.description, 'address', s.address, 'logo_path', s.logo_path)
+    'description', s.description, 'address', s.address, 'logo_path', s.logo_path,
+    'assets_rev', s.assets_rev)
 $$;
 
 -- 전체 매장과 지금 보여 줄 토너먼트 목록
@@ -90,12 +91,52 @@ $$;
 -- 상태만 다시 읽기 (실시간 신호를 받았을 때·주기적 확인)
 create function public.public_clock_states(p_ids uuid[], p_keys jsonb default '{}') returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(app.clock_state_json(c, t)), '[]'::jsonb)
+  select coalesce(jsonb_agg(app.clock_state_json(c, t, s)), '[]'::jsonb)
   from public.tournament_clocks c
   join public.tournaments t on t.id = c.tournament_id and t.store_id = c.store_id
   join public.stores s on s.id = c.store_id
   where c.id = any (p_ids[1:200])
     and app.clock_viewable(c, t, s, coalesce(p_keys, '{}'::jsonb))
+$$;
+
+-- 변경 확인용 작은 값. 화면이 가진 목록과 서버의 목록이 같은지 몇십 바이트로 비교한다.
+-- 실시간 신호를 놓쳤을 때를 대비한 주기적 확인이 목록 전체를 내려받지 않게 하려는 것이다 (무료 전송량 절약).
+-- [클락 수, id 앞 8자리의 합, version 합, meta_rev 합, 매장 수, assets_rev 합]
+--   p_ids 를 주면 그 클락들(열쇠 포함), p_slug 를 주면 그 매장의 목록, 둘 다 없으면 전체 목록.
+create function public.public_pulse(p_slug text default null, p_ids uuid[] default null, p_keys jsonb default '{}')
+returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with n as (select app.now_ms_trunc() as now),
+  cl as (
+    select c.id, c.version, c.meta_rev, s.assets_rev
+    from public.tournament_clocks c
+    join public.tournaments t on t.id = c.tournament_id and t.store_id = c.store_id
+    join public.stores s on s.id = c.store_id
+    where p_ids is not null
+      and c.id = any (p_ids[1:50]) and app.clock_viewable(c, t, s, coalesce(p_keys, '{}'::jsonb))
+    union all
+    -- 두 경우를 나눠 두면 id 로 고를 때 기본 키 색인을 쓴다 (한 조건에 섞으면 전체를 훑는다)
+    select c.id, c.version, c.meta_rev, s.assets_rev
+    from public.tournament_clocks c
+    join public.tournaments t on t.id = c.tournament_id and t.store_id = c.store_id
+    join public.stores s on s.id = c.store_id
+    cross join n
+    where p_ids is null
+      and app.clock_public_ok(c, t, s) and app.clock_listed_now(c, t, n.now) and (p_slug is null or s.slug = p_slug)
+  ),
+  st as (
+    select s.assets_rev from public.stores s
+    where p_ids is null and s.is_active and s.is_listed and (p_slug is null or s.slug = p_slug)
+  )
+  select jsonb_build_array(
+    (select count(*) from cl),
+    (select coalesce(sum(app.pulse_id(cl.id)), 0) from cl),
+    (select coalesce(sum(cl.version), 0) from cl),
+    (select coalesce(sum(cl.meta_rev), 0) from cl),
+    (select count(*) from st),
+    case when p_ids is null then (select coalesce(sum(st.assets_rev), 0) from st)
+         else (select coalesce(sum(cl.assets_rev), 0) from cl) end
+  )
 $$;
 
 -- ── 새 매장 기본 스트럭쳐 ───────────────────────────────────────────────

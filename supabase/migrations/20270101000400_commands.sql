@@ -27,6 +27,9 @@ declare
   v_dur bigint;
   v_tl jsonb;
   v_snap jsonb;
+  v_ends timestamptz;
+  v_was_finished boolean;
+  v_probe public.tournament_clocks;
 begin
   select * into c from public.tournament_clocks where id = p_clock and store_id = p_store for update;
   if not found then
@@ -43,14 +46,21 @@ begin
   v_now := app.now_ms_trunc();
   v_before := app.clock_snapshot(c);
   n := jsonb_array_length(c.timeline);
+  v_was_finished := c.status = 'finished';
+  v_ends := app.clock_ends_at(c, t.start_at, t.auto_start);
 
   -- 지금 시점의 상태로 맞춘 뒤 조작을 적용한다
   r := app.clock_resolve(c, t.start_at, t.auto_start, v_now);
-  if c.status = 'scheduled' and r.status = 'running' then
-    c.started_at := t.start_at;                      -- 예약 자동 시작이 이미 일어난 경우
+  if c.status = 'scheduled' and r.status <> 'scheduled' then
+    -- 예약 자동 시작이 이미 일어난 경우. 기록의 '조작 전 상태'도 시작된 모습으로 남긴다.
+    -- 예정 상태로 남기면, 이 조작을 되돌릴 때 그 뒤의 일정 수정이나 지난 시간에 따라 진행분이 사라지거나 시계가 뛴다.
+    c.started_at := t.start_at;
+    v_before := v_before || jsonb_build_object(
+      'status', 'running', 'anchor_ms', app.ms(t.start_at), 'started_ms', app.ms(t.start_at));
   end if;
   if c.status <> 'finished' and r.status = 'finished' then
-    c.finished_at := v_now;
+    -- 마지막 레벨이 끝나 스스로 종료된 경우: 실제로 끝난 시각을 남긴다
+    c.finished_at := least(coalesce(v_ends, v_now), v_now);
   end if;
   c.status := r.status;
   c.seg_index := r.seg_index;
@@ -174,10 +184,14 @@ begin
       end if;
 
     when 'finish' then
-      if c.status = 'finished' then
+      if v_was_finished then
         return jsonb_build_object('ok', false, 'error', 'invalid_state', 'clock', app.clock_json(c, t, s, true, true));
       end if;
-      c.status := 'finished'; c.anchor_at := null; c.finished_at := v_now;
+      -- 마지막 레벨이 끝나 스스로 종료된 클락이면 그 시각을 유지한 채 상태만 저장한다
+      if c.status <> 'finished' then
+        c.finished_at := v_now;
+      end if;
+      c.status := 'finished'; c.anchor_at := null;
 
     when 'reopen' then
       if c.status <> 'finished' then
@@ -228,18 +242,36 @@ begin
         c.seg_index := 0; c.seg_elapsed_ms := 0;
       elsif c.seg_index > n - 1 then
         c.seg_index := n - 1; c.seg_elapsed_ms := app.seg_ms(c.timeline, c.seg_index);
+      else
+        -- 지금 단계가 짧아져 이미 지난 시간이 더 길면 그 단계의 끝에 맞춘다 (여러 단계를 건너뛰지 않게)
+        c.seg_elapsed_ms := least(c.seg_elapsed_ms, app.seg_ms(c.timeline, c.seg_index));
       end if;
       v_meta := true;
 
     when 'undo' then
       -- 가장 최근 조작을 없던 일로 한다 (조작 직전 상태 그대로 복원)
       select * into ev from public.clock_events e
-      where e.clock_id = c.id and e.undone_at is null and e.kind <> 'undo' and e.before is not null
+      where e.clock_id = c.id and e.undone_at is null and e.before is not null
+        and e.kind not in ('undo', 'auto_start')   -- 자동 시작 확정은 운영자의 조작이 아니므로 되돌리기 대상이 아니다
       order by e.id desc limit 1;
       if not found then
         return jsonb_build_object('ok', false, 'error', 'nothing_to_undo', 'clock', app.clock_json(c, t, s, true, true));
       end if;
+      -- 게임이 시작되기 전에 한 조작은 되돌리지 않는다. 그 조작의 '이전 상태'는 예정이라서,
+      -- 되돌리면 (자동 시작으로) 진행 중인 게임이 예정으로 돌아가 진행분이 사라진다.
+      -- 손으로 시작한 경우는 시작 조작의 시각이 started_at 과 같아 그대로 되돌릴 수 있다.
+      if c.started_at is not null and ev.created_at < c.started_at then
+        return jsonb_build_object('ok', false, 'error', 'nothing_to_undo', 'clock', app.clock_json(c, t, s, true, true));
+      end if;
       v_snap := ev.before;
+      if v_snap ? 'timeline' then
+        c.timeline := v_snap -> 'timeline';
+        c.structure_name := coalesce(v_snap ->> 'structure_name', c.structure_name);
+        c.auto_advance := coalesce((v_snap ->> 'auto_advance')::boolean, c.auto_advance);
+        c.allow_manual := coalesce((v_snap ->> 'allow_manual')::boolean, c.allow_manual);
+        c.after_last := coalesce(v_snap ->> 'after_last', c.after_last);
+        v_meta := true;
+      end if;
       c.status := v_snap ->> 'status';
       c.seg_index := (v_snap ->> 'seg_index')::int;
       c.seg_elapsed_ms := (v_snap ->> 'seg_elapsed_ms')::bigint;
@@ -249,13 +281,19 @@ begin
       c.armed_at := coalesce(app.from_ms((v_snap ->> 'armed_ms')::bigint), c.armed_at);
       c.started_at := app.from_ms((v_snap ->> 'started_ms')::bigint);
       c.finished_at := app.from_ms((v_snap ->> 'finished_ms')::bigint);
-      if v_snap ? 'timeline' then
-        c.timeline := v_snap -> 'timeline';
-        c.structure_name := coalesce(v_snap ->> 'structure_name', c.structure_name);
-        c.auto_advance := coalesce((v_snap ->> 'auto_advance')::boolean, c.auto_advance);
-        c.allow_manual := coalesce((v_snap ->> 'allow_manual')::boolean, c.allow_manual);
-        c.after_last := coalesce(v_snap ->> 'after_last', c.after_last);
-        v_meta := true;
+      -- 방금(2분 이내) 한 조작이면 없던 일로 한다: 그동안에도 시간이 흐른 것으로 본다.
+      -- 오래된 조작이면 그때 위치에서 일시정지로 놓는다. 그대로 되살리면 시계가 한꺼번에 앞으로 뛴다.
+      if c.status = 'running' and ev.created_at < v_now - interval '2 minutes' then
+        v_probe := c;
+        r := app.clock_resolve(v_probe, t.start_at, t.auto_start, ev.created_at);
+        c.status := case when r.status = 'finished' then 'finished' else 'paused' end;
+        if r.status = 'finished' then
+          c.finished_at := least(coalesce(app.clock_ends_at(v_probe, t.start_at, t.auto_start), ev.created_at), ev.created_at);
+        end if;
+        c.seg_index := r.seg_index; c.seg_elapsed_ms := r.seg_elapsed_ms; c.break_ms := r.break_ms;
+        if c.break_ms = 0 then c.break_total_ms := 0; end if;
+        c.anchor_at := null;
+        v_detail := v_detail || jsonb_build_object('paused', true);
       end if;
       update public.clock_events set undone_at = v_now where id = ev.id;
       v_detail := v_detail || jsonb_build_object('event_id', ev.id, 'kind', ev.kind);
@@ -265,8 +303,12 @@ begin
       if jsonb_typeof(v_args -> 'event_id') is distinct from 'number' then
         return jsonb_build_object('ok', false, 'error', 'invalid_args');
       end if;
+      v_num := (v_args ->> 'event_id')::numeric;
+      if v_num <> floor(v_num) or v_num < 1 or v_num > 9000000000000000 then
+        return jsonb_build_object('ok', false, 'error', 'invalid_args');
+      end if;
       select * into ev from public.clock_events e
-      where e.id = (v_args ->> 'event_id')::bigint and e.clock_id = c.id and e.store_id = p_store and e.after is not null;
+      where e.id = v_num::bigint and e.clock_id = c.id and e.store_id = p_store and e.after is not null;
       if not found then
         return jsonb_build_object('ok', false, 'error', 'not_found');
       end if;
@@ -512,6 +554,41 @@ language sql stable security definer set search_path = '' as $$
   join public.stores s on s.id = c.store_id
   where c.id = p_clock_id and c.store_id = (select app.require_store())
 $$;
+
+-- 운영 화면의 변경 확인용 작은 값 (public_pulse 와 같은 형식)
+create function public.store_pulse(p_include_archived boolean default false) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with me as (select app.require_store() as id),
+  cl as (
+    select c.id, c.version, c.meta_rev
+    from public.tournament_clocks c
+    join public.tournaments t on t.id = c.tournament_id and t.store_id = c.store_id
+    where c.store_id = (select id from me) and (p_include_archived or t.archived_at is null)
+  )
+  select jsonb_build_array(
+    (select count(*) from cl),
+    (select coalesce(sum(app.pulse_id(cl.id)), 0) from cl),
+    (select coalesce(sum(cl.version), 0) from cl),
+    (select coalesce(sum(cl.meta_rev), 0) from cl),
+    1,
+    (select s.assets_rev from public.stores s where s.id = (select id from me))
+  )
+$$;
+
+-- TV 용 링크의 열쇠를 새로 만든다. 예전 링크는 더 이상 열리지 않는다.
+create function public.rotate_display_key(p_clock_id uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_store uuid := app.require_store();
+  v_key text := replace(gen_random_uuid()::text, '-', '');
+begin
+  update public.tournament_clocks set display_key = v_key, meta_rev = meta_rev + 1
+  where id = p_clock_id and store_id = v_store;
+  if not found then
+    raise exception 'clock not found' using errcode = 'P0002';
+  end if;
+  return v_key;
+end $$;
 
 -- ── 스트럭쳐 저장 ───────────────────────────────────────────────────────
 -- 레벨 목록을 통째로 바꾼다. 호출자 권한으로 실행되므로 행 수준 보안이 그대로 적용된다.

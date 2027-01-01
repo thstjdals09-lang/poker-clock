@@ -255,6 +255,34 @@ describe('클락 조작', () => {
     expect(await cmd(s.user, id, 'undo')).toMatchObject({ ok: false, error: 'nothing_to_undo' })
   })
 
+  it('오래전 조작을 되돌리면 시계가 뛰지 않도록 그때 위치에서 일시정지로 놓는다', async () => {
+    const id = await fresh()
+    await ok(id, 'start')
+    await rewind(id, 16 * MIN)   // 16분 전에 시작해서
+    await sql(`update public.tournament_clocks set started_at = started_at - interval '16 minutes' where id = $1`, [id])
+    await ok(id, 'pause')
+    // 6분째에 일시정지했고, 그 뒤 10분이 지난 지금 되돌린다
+    await sql(`update public.clock_events set created_at = created_at - interval '10 minutes' where clock_id = $1 and kind = 'pause'`, [id])
+    const c = await ok(id, 'undo')
+    expect(c.status).toBe('paused')
+    expect(c.seg_index).toBe(0)
+    near(c.seg_elapsed_ms, 6 * MIN)   // 16분째로 뛰지 않고, 되돌린 조작이 일어난 6분째 위치
+    expect(c.break_total_ms).toBe(0)
+
+    // 종료를 다음 날 되돌려도 끝까지 자동 진행되지 않는다
+    const id2 = await fresh()
+    await ok(id2, 'start')
+    await rewind(id2, 3 * MIN)
+    await sql(`update public.tournament_clocks set started_at = started_at - interval '2 days' where id = $1`, [id2])
+    await ok(id2, 'finish')
+    await sql(`update public.clock_events set created_at = created_at - interval '1 day' where clock_id = $1 and kind = 'finish'`, [id2])
+    await sql(`update public.clock_events set before = jsonb_set(before, '{anchor_ms}', to_jsonb((before->>'anchor_ms')::bigint - 86400000)) where clock_id = $1 and kind = 'finish'`, [id2])
+    const c2 = await ok(id2, 'undo')
+    expect(c2.status).toBe('paused')
+    expect(c2.seg_index).toBe(0)
+    near(c2.seg_elapsed_ms, 3 * MIN)
+  })
+
   it('기록의 한 시점으로 복구하면 그 위치에서 일시정지 상태가 된다', async () => {
     const id = await fresh()
     await ok(id, 'start')
@@ -269,6 +297,8 @@ describe('클락 조작', () => {
     expect(c.seg_index).toBe(3)
     near(c.seg_elapsed_ms, 4 * MIN)
     expect(await cmd(s.user, id, 'restore', { event_id: 999999999 })).toMatchObject({ ok: false, error: 'not_found' })
+    expect(await cmd(s.user, id, 'restore', { event_id: 1.5 })).toMatchObject({ ok: false, error: 'invalid_args' })
+    expect(await cmd(s.user, id, 'restore', { event_id: 1e30 })).toMatchObject({ ok: false, error: 'invalid_args' })
   })
 
   it('모든 조작이 전후 상태와 함께 기록된다', async () => {
@@ -313,6 +343,27 @@ describe('클락 조작', () => {
     expect(await cmd(s.user, id, 'set_timeline', { timeline: [{ k: 'L', d: 1 }] })).toMatchObject({ ok: false, error: 'invalid_args' })
   })
 
+  it('지금 레벨을 짧게 바꿔도 여러 레벨을 건너뛰지 않는다', async () => {
+    const id = await fresh()
+    await ok(id, 'start')
+    await rewind(id, 15 * MIN) // 20분 레벨의 15분째
+    const [{ id: turbo }] = await s.user.q<{ id: string }>(`select id from public.structures where name = '터보 10분'`)
+    const c = await ok(id, 'set_timeline', { structure_id: turbo })
+    // 10분 레벨이 되어 이미 지난 시간(15분)이 더 길다 → 1레벨의 끝에 맞춘다
+    expect(c.seg_index).toBe(0)
+    expect(c.seg_elapsed_ms).toBe(10 * MIN)
+    const v = deriveClock(c, await now())
+    expect(v.index).toBe(1) // 다음 레벨의 처음부터 (3레벨 5분째로 뛰지 않는다)
+    near(v.remainingMs, 10 * MIN)
+
+    const id2 = await fresh()
+    await ok(id2, 'start')
+    await rewind(id2, 15 * MIN)
+    await ok(id2, 'pause')
+    const p = await ok(id2, 'set_timeline', { structure_id: turbo })
+    expect([p.seg_index, p.seg_elapsed_ms]).toEqual([0, 10 * MIN])
+  })
+
   it('스트럭쳐 원본을 고쳐도 이미 만든 클락은 바뀌지 않는다', async () => {
     const [{ id: base }] = await s.user.q<{ id: string }>(`select id from public.structures where is_default`)
     const sid = await s.user.rpc<string>('duplicate_structure', { p_id: base, p_name: '고칠 스트럭쳐' })
@@ -353,6 +404,141 @@ describe('클락 조작', () => {
     // 초기화하면 지난 시작 시각으로 다시 자동 시작하지 않는다
     c = await ok(id, 'reset')
     expect(resolveClock(c, await now()).status).toBe('scheduled')
+  })
+
+  it('자동 시작으로 진행 중인 게임의 시작 시각·자동 시작을 고쳐도 진행분이 사라지지 않는다', async () => {
+    const t = await now()
+    const { clock_id: id, tournament_id } = await makeTournament(s, { start_at: new Date(t + 60 * MIN).toISOString(), auto_start: true })
+    // 25분 전에 자동 시작된 상황을 만든다 (저장 상태는 여전히 '예정')
+    await sql(`update public.tournament_clocks set armed_at = now() - interval '3 hours' where id = $1`, [id])
+    await sql(`alter table public.tournaments disable trigger changed`)
+    await sql(`update public.tournaments set start_at = now() - interval '25 minutes' where id = $1`, [tournament_id])
+    await sql(`alter table public.tournaments enable trigger changed`)
+    expect((await get(id)).status).toBe('scheduled')
+    expect(resolveClock(await get(id), await now())).toMatchObject({ status: 'running', index: 1 })
+
+    // 운영자가 평소대로 토너먼트를 편집해 자동 시작을 끈다
+    await s.user.q(`update public.tournaments set auto_start = false where id = $1`, [tournament_id])
+    let c = await get(id)
+    expect(c.status).toBe('running')
+    const r = resolveClock(c, await now())
+    expect(r).toMatchObject({ status: 'running', index: 1 })
+    near(r.elapsedMs, 5 * MIN)
+    near(c.started_ms!, (await now()) - 25 * MIN)
+    const events = await s.user.q<{ kind: string }>(`select kind from public.clock_events where clock_id = $1 order by id`, [id])
+    expect(events.map((e) => e.kind)).toEqual(['create', 'auto_start'])
+
+    // 시작 시각을 다시 고쳐도 이미 진행 중이므로 그대로다
+    await s.user.q(`update public.tournaments set start_at = now() + interval '2 hours' where id = $1`, [tournament_id])
+    c = await get(id)
+    expect(resolveClock(c, await now())).toMatchObject({ status: 'running', index: 1 })
+  })
+
+  it('자동 시작된 게임의 첫 조작을 되돌려도 예정으로 돌아가지 않는다', async () => {
+    const autoStarted = async (minutesAgo: number) => {
+      const t = await now()
+      const made = await makeTournament(s, { start_at: new Date(t + 60 * MIN).toISOString(), auto_start: true })
+      await sql(`update public.tournament_clocks set armed_at = now() - interval '3 days' where id = $1`, [made.clock_id])
+      await sql(`alter table public.tournaments disable trigger changed`)
+      await sql(`update public.tournaments set start_at = now() - $2 * interval '1 minute' where id = $1`, [made.tournament_id, minutesAgo])
+      await sql(`alter table public.tournaments enable trigger changed`)
+      return made
+    }
+
+    // (1) 자동 시작 → 일시정지 → 자동 시작을 끔 → 바로 되돌리기: 진행분이 그대로다
+    const a = await autoStarted(25)
+    await ok(a.clock_id, 'pause')
+    await s.user.q(`update public.tournaments set auto_start = false where id = $1`, [a.tournament_id])
+    const c1 = await ok(a.clock_id, 'undo')
+    expect(c1.status).toBe('running')
+    const r1 = resolveClock(c1, await now())
+    expect(r1).toMatchObject({ status: 'running', index: 1 })
+    near(r1.elapsedMs, 5 * MIN)
+
+    // (2) 자동 시작 → 3분째에 종료 → 다음 날 되돌리기: 끝까지 흘러가지 않고 그때 위치에서 일시정지
+    const b = await autoStarted(24 * 60 + 3)
+    await ok(b.clock_id, 'finish')
+    await sql(`update public.clock_events set created_at = created_at - interval '1 day' where clock_id = $1 and kind = 'finish'`, [b.clock_id])
+    const c2 = await ok(b.clock_id, 'undo')
+    expect(c2.status).toBe('paused')
+    expect(c2.seg_index).toBe(0)
+    near(c2.seg_elapsed_ms, 3 * MIN)
+    near(c2.started_ms!, (await now()) - (24 * 60 + 3) * MIN)
+
+    // (4) 시작 전에 한 조작(스트럭쳐 교체)은 자동 시작 뒤에는 되돌릴 수 없다: 되돌리면 진행 중인 게임이 예정으로 돌아간다
+    const [{ id: turbo }] = await s.user.q<{ id: string }>(`select id from public.structures where name = '터보 10분'`)
+    const before = async () => {
+      const t = await now()
+      const made = await makeTournament(s, { start_at: new Date(t + 60 * MIN).toISOString(), auto_start: true })
+      await ok(made.clock_id, 'set_timeline', { structure_id: turbo })
+      await sql(`update public.clock_events set created_at = now() - interval '1 hour' where clock_id = $1`, [made.clock_id])
+      await sql(`update public.tournament_clocks set armed_at = now() - interval '3 days' where id = $1`, [made.clock_id])
+      await sql(`alter table public.tournaments disable trigger changed`)
+      await sql(`update public.tournaments set start_at = now() - interval '25 minutes' where id = $1`, [made.tournament_id])
+      await sql(`alter table public.tournaments enable trigger changed`)
+      return made
+    }
+    const e = await before()
+    await s.user.q(`update public.tournaments set auto_start = false where id = $1`, [e.tournament_id])
+    expect(await cmd(s.user, e.clock_id, 'undo')).toMatchObject({ ok: false, error: 'nothing_to_undo' })
+    const kept = await get(e.clock_id)
+    expect(kept.structure_name).toBe('터보 10분')
+    expect(resolveClock(kept, await now())).toMatchObject({ status: 'running', index: 2 })   // 10분 레벨의 25분째
+
+    // 자동 시작 → 일시정지 → 되돌리기 → 되돌리기: 두 번째는 시작 전 조작이라 거절
+    const f = await before()
+    await ok(f.clock_id, 'pause')
+    expect((await ok(f.clock_id, 'undo')).status).toBe('running')
+    expect(await cmd(s.user, f.clock_id, 'undo')).toMatchObject({ ok: false, error: 'nothing_to_undo' })
+    expect(resolveClock(await get(f.clock_id), await now())).toMatchObject({ status: 'running', index: 2 })
+
+    // (3) 일정 수정으로 확정된 자동 시작은 되돌리기 대상이 아니다
+    const d = await autoStarted(25)
+    await s.user.q(`update public.tournaments set auto_start = false where id = $1`, [d.tournament_id])
+    expect((await get(d.clock_id)).status).toBe('running')
+    expect(await cmd(s.user, d.clock_id, 'undo')).toMatchObject({ ok: false, error: 'nothing_to_undo' })
+    expect(resolveClock(await get(d.clock_id), await now())).toMatchObject({ status: 'running', index: 1 })
+  })
+
+  it('마지막 레벨이 끝나 스스로 종료된 게임은 종료 조작으로 그 시각에 확정된다', async () => {
+    const sid = await s.user.rpc<string>('save_structure', {
+      p_id: null,
+      p: { name: '짧은 것', after_last: 'finish', levels: [{ kind: 'level', small_blind: 1, big_blind: 2, duration_sec: 60 }] },
+    })
+    const id = await fresh({ structure_id: sid })
+    await ok(id, 'start')
+    await rewind(id, 61 * MIN) // 1분짜리가 한 시간 전에 끝났다
+    expect(resolveClock(await get(id), await now()).status).toBe('finished')
+    const c = await ok(id, 'finish')
+    expect(c.status).toBe('finished')
+    near(c.finished_ms!, (await now()) - 60 * MIN)
+    expect(await cmd(s.user, id, 'finish')).toMatchObject({ ok: false, error: 'invalid_state' })
+  })
+
+  it('라벨·숨김·디자인을 직접 고쳐도 화면이 다시 읽도록 표시 번호가 오른다', async () => {
+    const id = await fresh()
+    const before = await get(id)
+    await s.user.q(`update public.tournament_clocks set label = 'TABLE A' where id = $1`, [id])
+    let c = await get(id)
+    expect([c.label, c.meta_rev, c.version]).toEqual(['TABLE A', before.meta_rev + 1, before.version])
+    await s.user.q(`update public.tournament_clocks set is_hidden = true where id = $1`, [id])
+    c = await get(id)
+    expect(c.meta_rev).toBe(before.meta_rev + 2)
+    // 같은 값으로 고치면 오르지 않는다
+    await s.user.q(`update public.tournament_clocks set label = 'TABLE A' where id = $1`, [id])
+    expect((await get(id)).meta_rev).toBe(before.meta_rev + 2)
+  })
+
+  it('TV 링크의 열쇠를 다시 만들면 예전 링크는 열리지 않는다', async () => {
+    const { clock_id: id } = await makeTournament(s, { is_public: false })
+    const old = (await get(id)).display_key as string
+    const view = (key: string) => guest().rpc<unknown[]>('public_clocks', { p_ids: [id], p_keys: { [id]: key } })
+    expect((await view(old)).length).toBe(1)
+    const fresh2 = await s.user.rpc<string>('rotate_display_key', { p_clock_id: id })
+    expect(fresh2).not.toBe(old)
+    expect(await view(old)).toEqual([])
+    expect((await view(fresh2)).length).toBe(1)
+    await expect(s.user.rpc('rotate_display_key', { p_clock_id: '00000000-0000-4000-8000-000000000000' })).rejects.toThrow(/clock not found/)
   })
 
   it('시작 시각을 고치면 그 시점부터 다시 예약된다 (지난 시각이면 자동 시작 안 함)', async () => {

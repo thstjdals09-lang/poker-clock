@@ -243,12 +243,13 @@ $$;
 
 -- ── JSON 만들기 ─────────────────────────────────────────────────────────
 -- 상태만 (실시간 신호를 받은 화면이 다시 읽는 작은 묶음)
-create function app.clock_state_json(c public.tournament_clocks, t public.tournaments) returns jsonb
+create function app.clock_state_json(c public.tournament_clocks, t public.tournaments, s public.stores) returns jsonb
 language sql immutable set search_path = '' as $$
   select jsonb_build_object(
     'id', c.id,
     'version', c.version,
     'meta_rev', c.meta_rev,
+    'assets_rev', s.assets_rev,
     'status', c.status,
     'seg_index', c.seg_index,
     'seg_elapsed_ms', c.seg_elapsed_ms,
@@ -318,7 +319,7 @@ create function app.clock_json(
 ) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select
-    app.clock_state_json(c, t)
+    app.clock_state_json(c, t, s)
     || jsonb_build_object(
       'store_id', c.store_id,
       'tournament_id', c.tournament_id,
@@ -352,4 +353,10 @@ language sql stable security definer set search_path = '' as $$
       'archived', t.archived_at is not null,
       'updated_ms', app.ms(c.updated_at)
     ) else '{}'::jsonb end
+$$;
+
+-- 변경 확인용 값(public_pulse·store_pulse)에 쓰는 id 의 숫자 표현: 앞 8자리(16진수). 화면은 parseInt(id.slice(0, 8), 16) 로 같은 값을 얻는다.
+create function app.pulse_id(p_id uuid) returns bigint
+language sql immutable set search_path = '' as $$
+  select ('x' || substr(p_id::text, 1, 8))::bit(32)::bigint
 $$;

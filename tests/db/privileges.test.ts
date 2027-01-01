@@ -1,0 +1,123 @@
+// 권한 표 전체 점검: 손님은 테이블을 못 읽고, 허용 목록의 함수만 실행할 수 있어야 한다.
+import { afterAll, describe, expect, it } from 'vitest'
+import { closeDb, guest, sql } from './helpers.ts'
+
+afterAll(closeDb)
+
+const PUBLIC_FUNCTIONS = ['public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_store', 'server_now']
+const AUTHENTICATED_FUNCTIONS = [
+  'add_clock', 'admin_clocks', 'admin_create_store', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
+  'admin_update_store', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
+  'group_command', 'my_context', 'my_storage_usage', 'save_structure', 'store_clock', 'store_clocks', 'update_my_profile',
+]
+
+describe('테이블 권한', () => {
+  it('모든 테이블에 행 수준 보안이 켜져 있다', async () => {
+    const rows = await sql<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)
+    expect(rows.map((r) => r.relname)).toEqual([])
+  })
+
+  it('손님(anon)은 어떤 테이블·컬럼에도 권한이 없다', async () => {
+    const rows = await sql<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'S')
+         and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('anon', c.oid, 'insert')
+           or has_table_privilege('anon', c.oid, 'update') or has_table_privilege('anon', c.oid, 'delete')
+           or has_any_column_privilege('anon', c.oid, 'select, insert, update'))`)
+    expect(rows.map((r) => r.relname)).toEqual([])
+  })
+
+  it('손님이 테이블을 직접 읽으면 거절된다', async () => {
+    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'public_settings']) {
+      await expect(guest().q(`select * from public.${table} limit 1`), table).rejects.toThrow(/permission denied/)
+    }
+  })
+
+  it('운영자 계정의 테이블 권한은 정한 범위뿐이다', async () => {
+    const rows = await sql<{ relname: string; privs: string }>(
+      `select c.relname,
+              concat_ws(',',
+                case when has_table_privilege('authenticated', c.oid, 'select') then 'select' end,
+                case when has_table_privilege('authenticated', c.oid, 'insert') then 'insert' end,
+                case when has_table_privilege('authenticated', c.oid, 'update') then 'update' end,
+                case when has_table_privilege('authenticated', c.oid, 'delete') then 'delete' end) as privs
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' order by c.relname`)
+    expect(Object.fromEntries(rows.map((r) => [r.relname, r.privs]))).toEqual({
+      clock_events: 'select',
+      clock_groups: 'select,insert,update,delete',
+      designs: 'select,insert,update,delete',
+      multi_layouts: 'select,insert,update,delete',
+      public_settings: 'select',
+      stores: 'select',
+      structure_levels: 'select,insert,update,delete',
+      structures: 'select,insert,update,delete',
+      tournament_clocks: 'select,delete',
+      tournaments: 'select,insert,update,delete',
+      users: 'select',
+      videos: 'select,insert,update,delete',
+    })
+  })
+
+  it('운영자가 직접 고칠 수 있는 컬럼은 표시 설정뿐이다', async () => {
+    const rows = await sql<{ t: string; c: string }>(
+      `select c.relname as t, a.attname as c
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+       where n.nspname = 'public' and c.relname in ('stores', 'tournament_clocks', 'users', 'clock_events')
+         and has_column_privilege('authenticated', c.oid, a.attnum, 'update')
+       order by 1, 2`)
+    expect(rows.map((r) => `${r.t}.${r.c}`)).toEqual([
+      'stores.address', 'stores.default_design_id', 'stores.description', 'stores.is_listed', 'stores.logo_path', 'stores.name',
+      'tournament_clocks.design_id', 'tournament_clocks.group_id', 'tournament_clocks.is_hidden',
+      'tournament_clocks.label', 'tournament_clocks.sort_order',
+    ])
+  })
+})
+
+describe('함수 실행 권한', () => {
+  const executable = (role: string, schema: string) => sql<{ proname: string }>(
+    `select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = $2 and p.prokind = 'f' and has_function_privilege($1, p.oid, 'execute') order by 1`, [role, schema])
+
+  it('손님은 공개용 함수만 실행할 수 있다', async () => {
+    expect((await executable('anon', 'public')).map((r) => r.proname)).toEqual(PUBLIC_FUNCTIONS)
+  })
+
+  it('로그인한 계정은 허용 목록의 함수만 실행할 수 있다', async () => {
+    expect((await executable('authenticated', 'public')).map((r) => r.proname))
+      .toEqual([...PUBLIC_FUNCTIONS, ...AUTHENTICATED_FUNCTIONS].sort())
+  })
+
+  it('내부(app) 함수는 정책에 필요한 것만 열려 있다', async () => {
+    const expected = ['can_upload', 'current_store_id', 'is_super_admin', 'require_store', 'require_super_admin']
+    expect((await executable('anon', 'app')).map((r) => r.proname)).toEqual(expected)
+    expect((await executable('authenticated', 'app')).map((r) => r.proname)).toEqual(expected)
+  })
+
+  it('소유자 권한으로 도는 함수는 모두 search_path 를 고정했다', async () => {
+    const rows = await sql<{ proname: string }>(
+      `select n.nspname || '.' || p.proname as proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'app') and p.prosecdef
+         and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) as cfg where cfg like 'search_path=%')`)
+    expect(rows.map((r) => r.proname)).toEqual([])
+  })
+
+  it('손님이 운영자용 함수를 부르면 거절된다', async () => {
+    await expect(guest().q(`select public.store_clocks()`)).rejects.toThrow(/permission denied/)
+    await expect(guest().q(`select public.clock_command(gen_random_uuid(), 'start')`)).rejects.toThrow(/permission denied/)
+    await expect(guest().q(`select public.admin_stores()`)).rejects.toThrow(/permission denied/)
+    await expect(guest().q(`select app.clock_apply(gen_random_uuid(), gen_random_uuid(), 'start', null, '{}')`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('손님도 서버 시각과 공개 목록은 읽을 수 있다', async () => {
+    const now = await guest().rpc<number>('server_now')
+    expect(Math.abs(now - Date.now())).toBeLessThan(5000)
+    const lobby = await guest().rpc<{ stores: unknown[]; clocks: unknown[]; settings: Record<string, unknown> }>('public_lobby')
+    expect(Array.isArray(lobby.stores)).toBe(true)
+    expect(lobby.settings).toHaveProperty('site_name')
+    expect(lobby.settings).not.toHaveProperty('allow_video_upload')
+  })
+})

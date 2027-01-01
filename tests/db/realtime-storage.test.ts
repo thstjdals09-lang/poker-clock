@@ -1,0 +1,162 @@
+// 실시간 신호가 맞는 채널로만 나가는지, 채널 구독·파일 업로드 권한이 맞는지.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { as, closeDb, cmd, guest, makeStore, makeTournament, makeUser, sql, type Actor, type TestStore } from './helpers.ts'
+
+afterAll(closeDb)
+
+const topicsSince = async (since: string, clockId?: string) => {
+  const rows = await sql<{ topic: string; event: string; payload: any; private: boolean }>(
+    `select topic, event, payload, private from realtime.messages where inserted_at >= $1::timestamptz order by inserted_at, topic`, [since])
+  return clockId ? rows.filter((r) => r.payload?.id === clockId) : rows
+}
+const mark = async () => (await sql<{ t: string }>(`select clock_timestamp()::text as t`))[0].t
+
+describe('실시간 신호', () => {
+  let s: TestStore
+  beforeAll(async () => {
+    s = await makeStore('rt')
+  })
+
+  it('공개 클락의 조작은 클락·매장·전체 목록·운영 채널로 신호를 보낸다', async () => {
+    const { clock_id } = await makeTournament(s)
+    const t = await mark()
+    const r = await cmd(s.user, clock_id, 'start')
+    const sent = await topicsSince(t, clock_id)
+    expect(sent.map((m) => m.topic).sort()).toEqual([`clock:${clock_id}`, 'lobby', `ops:${s.storeId}`, `store:${s.storeId}`].sort())
+    // 신호에는 id 와 번호만 있다 (상태·이름 등 실제 데이터 없음)
+    for (const m of sent) {
+      expect(m.payload).toEqual({ id: clock_id, v: r.clock!.version, m: r.clock!.meta_rev, op: 'update' })
+      expect(m.private).toBe(true)
+      expect(m.event).toBe('clock')
+    }
+  })
+
+  it('비공개 클락의 신호는 공개 목록 채널로 나가지 않는다', async () => {
+    const { clock_id } = await makeTournament(s, { is_public: false })
+    const t = await mark()
+    await cmd(s.user, clock_id, 'start')
+    const topics = (await topicsSince(t, clock_id)).map((m) => m.topic).sort()
+    expect(topics).toEqual([`clock:${clock_id}`, `ops:${s.storeId}`].sort())
+  })
+
+  it('공개 여부를 바꾸면 목록 화면에 새로 읽으라는 신호가 간다', async () => {
+    const { tournament_id } = await makeTournament(s)
+    const t = await mark()
+    await s.user.q(`update public.tournaments set is_public = false where id = $1`, [tournament_id])
+    const sent = await topicsSince(t)
+    expect(sent.filter((m) => m.event === 'refresh').map((m) => m.topic).sort()).toEqual(['lobby', `store:${s.storeId}`].sort())
+  })
+
+  it('클락을 지우면 목록에서도 지워지도록 알린다', async () => {
+    const { clock_id } = await makeTournament(s)
+    const t = await mark()
+    await s.user.q(`delete from public.tournament_clocks where id = $1`, [clock_id])
+    const sent = await topicsSince(t, clock_id)
+    expect(sent.every((m) => m.payload.op === 'delete')).toBe(true)
+    expect(sent.map((m) => m.topic)).toContain('lobby')
+  })
+
+  it('실시간 전송이 실패해도 클락 조작은 성공한다', async () => {
+    const { clock_id } = await makeTournament(s)
+    await sql(`alter function realtime.send(jsonb, text, text, boolean) rename to send_broken`)
+    try {
+      expect(await cmd(s.user, clock_id, 'start')).toMatchObject({ ok: true })
+    } finally {
+      await sql(`alter function realtime.send_broken(jsonb, text, text, boolean) rename to send`)
+    }
+    expect((await sql(`select status from public.tournament_clocks where id = $1`, [clock_id]))[0].status).toBe('running')
+  })
+})
+
+describe('채널 구독 권한', () => {
+  let a: TestStore
+  let b: TestStore
+  // Realtime 서버와 같은 방식: 주제를 설정한 뒤 그 역할로 메시지를 읽을 수 있는지 본다
+  const canJoin = async (who: Actor, topic: string) => {
+    const rows = await who.q<{ n: number }>(
+      `select count(*)::int as n from (select set_config('realtime.topic', $1, true)) cfg, realtime.messages m where m.topic = $1`, [topic])
+    return rows[0].n > 0
+  }
+
+  beforeAll(async () => {
+    a = await makeStore('ch-a')
+    b = await makeStore('ch-b')
+    for (const topic of ['lobby', `store:${a.storeId}`, 'clock:abc', `ops:${a.storeId}`, `ops:${b.storeId}`, 'other']) {
+      await sql(`insert into realtime.messages (topic, event, payload, private) values ($1, 'x', '{}', true)`, [topic])
+    }
+  })
+
+  it('손님은 공개 채널만 구독할 수 있다', async () => {
+    expect(await canJoin(guest(), 'lobby')).toBe(true)
+    expect(await canJoin(guest(), `store:${a.storeId}`)).toBe(true)
+    expect(await canJoin(guest(), 'clock:abc')).toBe(true)
+    expect(await canJoin(guest(), `ops:${a.storeId}`)).toBe(false)
+    expect(await canJoin(guest(), 'other')).toBe(false)
+  })
+
+  it('운영 채널은 그 매장 계정만 구독할 수 있다', async () => {
+    expect(await canJoin(a.user, `ops:${a.storeId}`)).toBe(true)
+    expect(await canJoin(a.user, `ops:${b.storeId}`)).toBe(false)
+    expect(await canJoin(b.user, `ops:${a.storeId}`)).toBe(false)
+    expect(await canJoin(as(await makeUser('super_admin', null)), `ops:${a.storeId}`)).toBe(false)
+  })
+
+  it('누구도 채널에 직접 보낼 수 없다', async () => {
+    const send = (who: Actor, topic: string) =>
+      who.q(`insert into realtime.messages (topic, event, payload, private) values ($1, 'clock', '{"id":"fake"}', true)`, [topic])
+    await expect(send(guest(), 'lobby')).rejects.toThrow(/row-level security/)
+    await expect(send(a.user, 'lobby')).rejects.toThrow(/row-level security/)
+    await expect(send(a.user, `ops:${a.storeId}`)).rejects.toThrow(/row-level security/)
+  })
+})
+
+describe('파일 저장소 권한', () => {
+  let a: TestStore
+  let b: TestStore
+  const put = (who: Actor, bucket: string, name: string, size = 1000) =>
+    who.q(`insert into storage.objects (bucket_id, name, metadata) values ($1, $2, $3::jsonb)`, [bucket, name, JSON.stringify({ size })])
+
+  beforeAll(async () => {
+    a = await makeStore('st-a')
+    b = await makeStore('st-b')
+  })
+
+  it('자기 매장 폴더에만 올릴 수 있다', async () => {
+    await put(a.user, 'images', `${a.storeId}/logo.png`)
+    await expect(put(a.user, 'images', `${b.storeId}/logo.png`)).rejects.toThrow(/row-level security/)
+    await expect(put(a.user, 'images', `logo.png`)).rejects.toThrow(/row-level security/)
+    await expect(put(a.user, 'other', `${a.storeId}/x.png`)).rejects.toThrow(/row-level security|foreign key/)
+    await expect(put(guest(), 'images', `${a.storeId}/x.png`)).rejects.toThrow(/row-level security/)
+  })
+
+  it('다른 매장의 파일은 보이지 않고 지울 수도 없다', async () => {
+    await put(b.user, 'images', `${b.storeId}/secret.png`)
+    expect((await a.user.q(`select name from storage.objects`)).map((r) => r.name)).toEqual([`${a.storeId}/logo.png`])
+    await a.user.q(`delete from storage.objects where name like $1`, [`${b.storeId}/%`])
+    await a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/stolen.png`, `${b.storeId}/secret.png`])
+    expect((await sql(`select 1 from storage.objects where name = $1`, [`${b.storeId}/secret.png`])).length).toBe(1)
+  })
+
+  it('저장 공간 한도를 넘으면 더 올릴 수 없다', async () => {
+    await sql(`update public.stores set storage_quota_mb = 1 where id = $1`, [a.storeId])
+    await put(a.user, 'videos', `${a.storeId}/big.mp4`, 2 * 1048576)
+    const usage = await a.user.rpc<{ used_bytes: number; quota_bytes: number }>('my_storage_usage')
+    expect(usage.quota_bytes).toBe(1048576)
+    expect(usage.used_bytes).toBeGreaterThan(usage.quota_bytes)
+    await expect(put(a.user, 'images', `${a.storeId}/more.png`)).rejects.toThrow(/row-level security/)
+    // 다른 매장은 영향 없다
+    await put(b.user, 'images', `${b.storeId}/ok.png`)
+  })
+
+  it('관리자가 영상 업로드를 끄면 영상만 막힌다', async () => {
+    const admin = as(await makeUser('super_admin', null))
+    await admin.rpc('admin_set_setting', { p_key: 'allow_video_upload', p_value: false })
+    try {
+      await expect(put(b.user, 'videos', `${b.storeId}/v.mp4`)).rejects.toThrow(/row-level security/)
+      await put(b.user, 'images', `${b.storeId}/still-ok.png`)
+    } finally {
+      await admin.rpc('admin_set_setting', { p_key: 'allow_video_upload', p_value: true })
+    }
+    await put(b.user, 'videos', `${b.storeId}/v.mp4`)
+  })
+})

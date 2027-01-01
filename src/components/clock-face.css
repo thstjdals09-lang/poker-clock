@@ -134,6 +134,19 @@
   .face-timer, .face-swap, .face-chip { animation: none !important; }
 }
 
+/* ── 알림 띠: 레벨이 바뀌거나 브레이크가 시작·종료될 때 위에서 내려와 잠깐 보인다 (머리줄 위를 덮는다) ── */
+.face-alert { position: absolute; z-index: 3; top: calc(0.9 * var(--u)); left: 50%; min-width: 40cqw; max-width: 94cqw; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 calc(2.2 * var(--u)); padding: calc(0.9 * var(--u)) calc(3.6 * var(--u)); border-radius: calc(1.5 * var(--u)); background: var(--f-alert-bg); color: var(--f-alert-fg); box-shadow: 0 calc(1 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.55); text-align: center; word-break: keep-all; pointer-events: none; transform: translateX(-50%); animation: face-alert 6s ease both; }
+.face-alert b { font-family: var(--f-blinds-font); font-size: calc(4.4 * var(--u)); font-weight: 800; letter-spacing: 0.06em; line-height: 1.15; white-space: nowrap; }
+.face-alert span { font-family: var(--f-blinds-font); font-size: calc(2.7 * var(--u)); font-weight: 600; letter-spacing: 0.04em; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@keyframes face-alert {
+  0% { opacity: 0; transform: translate(-50%, -130%); }
+  5%, 92% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -60%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face-alert { animation: none; }
+}
+
 /* ── 브레이크 영상: 영상을 크게, 클락은 아래 띠로 ── */
 .face-media { flex: 1; min-height: 0; border-radius: calc(var(--f-radius) * 0.8 * var(--u)); overflow: hidden; background: #000; position: relative; }
 .face-strip { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); padding: calc(0.8 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); }
@@ -157,6 +170,9 @@
   .face-foot { grid-auto-flow: row; }
   .face-cell { flex-direction: row; justify-content: space-between; padding: calc(1 * var(--u)) calc(2 * var(--u)); }
   .face-strip { flex-wrap: wrap; gap: calc(1.5 * var(--u)); }
+  .face-alert { min-width: 80cqw; flex-direction: column; align-items: center; }
+  .face-alert b { font-size: calc(4.2 * var(--u)); white-space: normal; }
+  .face-alert span { white-space: normal; }
 }
 /* 아주 넓은 띠 모양 칸 */
 @container face (min-aspect-ratio: 5/2) {

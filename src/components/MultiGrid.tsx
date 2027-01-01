@@ -52,7 +52,7 @@ export function MultiGrid({ clocks, columns, big = [], overlay, showOverlay = tr
             data-testid="multi-tile"
           >
             <div className="relative min-h-0 flex-1">
-              <ClockFace clock={clock} compact={!single && !isBig} />
+              <ClockFace clock={clock} compact={!single && !isBig} alerts />
               {overlay && (
                 <div className={cx('absolute right-1.5 top-1.5 flex gap-1 transition-opacity', visibility)}>
                   {overlay(clock, index)}

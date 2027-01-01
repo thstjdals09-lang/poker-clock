@@ -1,10 +1,12 @@
 // 클락 화면 한 장. 놓인 칸의 크기에 맞춰 통째로 커지고 작아진다.
 // 남은 시간은 서버가 준 상태와 서버 시각으로 매번 계산한다 (useClockView).
-import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { alertSnapshot, detectAlert, type AlertSnapshot, type ClockAlert } from '../data/alerts'
 import { useClockView, useServerSecond } from '../data/hooks'
 import type { ClockData } from '../data/types'
-import { FONTS, isRowLayout, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
+import { FONTS, contrastOn, isRowLayout, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
 import { formatChips, formatClock, type ClockView, type LevelSegment } from '../engine/clock'
+import { playAlertSound } from '../lib/alert-sound'
 import { assetUrl } from '../lib/supabase'
 import './clock-face.css'
 
@@ -16,6 +18,34 @@ export interface ClockFaceProps {
   compact?: boolean
   /** 브레이크 동안 크게 보여 줄 것 (브레이크 영상). 있으면 클락은 아래 띠로 줄어든다. */
   media?: ReactNode
+  /** 레벨 변경·브레이크 시작/종료를 알린다 (알림 띠 + 이 기기에서 켜 둔 경우 소리). 미리보기·샘플에서는 쓰지 않는다. */
+  alerts?: boolean
+}
+
+/** 알림 띠가 보이는 시간 */
+const ALERT_SHOW_MS = 6000
+
+/** 방금 일어난 변화(다음 레벨·마지막 레벨·브레이크 시작/종료)를 잠깐 돌려준다 */
+function useClockAlert(clockId: string, v: ClockView, enabled: boolean): (ClockAlert & { id: number }) | null {
+  const seen = useRef<{ clockId: string; snap: AlertSnapshot; at: number } | null>(null)
+  const [shown, setShown] = useState<(ClockAlert & { id: number }) | null>(null)
+  useEffect(() => {
+    const now = performance.now()
+    const before = seen.current && seen.current.clockId === clockId ? seen.current : null
+    const snap = alertSnapshot(v)
+    seen.current = { clockId, snap, at: now }
+    if (!enabled) return
+    const found = detectAlert(before?.snap ?? null, snap, before ? now - before.at : 0)
+    if (!found) return
+    setShown({ ...found, id: now })
+    playAlertSound(found.kind)
+  }, [clockId, v, enabled])
+  useEffect(() => {
+    if (!shown) return
+    const timer = setTimeout(() => setShown(null), ALERT_SHOW_MS)
+    return () => clearTimeout(timer)
+  }, [shown])
+  return enabled ? shown : null
 }
 
 const blindsText = (l: LevelSegment) => `${formatChips(l.sb)} / ${formatChips(l.bb)}`
@@ -172,11 +202,13 @@ function backgroundOf(d: DesignConfig): string {
   return `linear-gradient(160deg, ${d.bgColor} 0%, ${d.bgColor2} 100%)`
 }
 
-function ClockFaceImpl({ clock, design, compact = false, media }: ClockFaceProps) {
+function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }: ClockFaceProps) {
   const d = useMemo(() => design ?? sanitizeDesign(clock.design), [design, clock.design])
   const v = useClockView(clock)
   const s = describe(clock, v, d)
   const showMedia = Boolean(media) && s.isBreak && s.state !== 'finished'
+  const alert = useClockAlert(clock.id, v, alerts && d.showAlerts)
+  const alertColor = !alert ? d.accentColor : alert.kind === 'last_level' ? d.warnColor : alert.kind === 'level' ? d.accentColor : d.breakColor
 
   const timerFont = FONTS[d.timerFont]
   const blindsFont = FONTS[d.blindsFont]
@@ -217,6 +249,8 @@ function ClockFaceImpl({ clock, design, compact = false, media }: ClockFaceProps
     '--f-blinds-scale': d.blindsScale,
     '--f-info-scale': d.infoScale,
     '--f-logo-scale': d.logoScale,
+    '--f-alert-bg': alertColor,
+    '--f-alert-fg': contrastOn(alertColor),
     '--dw': `${timerFont.digit}em`,
     '--tw': timerWidth,
     '--bw': blindsWidth,
@@ -326,6 +360,13 @@ function ClockFaceImpl({ clock, design, compact = false, media }: ClockFaceProps
                 {!isRowLayout(d.layout) && s.note && <div className="face-note">{s.note}</div>}
               </div>
             )}
+          </div>
+        )}
+
+        {alert && (
+          <div className="face-alert" key={alert.id} role="status" data-kind={alert.kind} data-testid="face-alert">
+            <b>{alert.title}</b>
+            {alert.sub && <span>{alert.sub}</span>}
           </div>
         )}
 

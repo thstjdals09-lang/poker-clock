@@ -1,6 +1,7 @@
 // 손님 멀티뷰: 여러 매장·여러 게임의 클락을 한 화면에.
 // 구성(어떤 클락을 어떤 순서·크기로)은 주소에 담긴다. 주소를 그대로 TV 에 띄우거나 다른 사람에게 보낼 수 있다.
 //   /multi?ids=a,b,c&cols=2&big=a&k=id:열쇠
+import { AlertSoundButton } from '../../components/AlertSoundButton'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MultiGrid, TileButton } from '../../components/MultiGrid'
@@ -139,6 +140,7 @@ export default function MultiPage() {
             {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}열</option>)}
           </Select>
           <Button size="sm" onClick={() => setPicking(true)}>게임 고르기</Button>
+          <AlertSoundButton className="rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-100 hover:bg-ink-700" />
           {fullscreen.supported && <Button size="sm" onClick={fullscreen.toggle}>{fullscreen.active ? '전체 화면 끝내기' : '전체 화면'}</Button>}
         </div>
       </div>

@@ -1,5 +1,6 @@
 // 운영자용 멀티 클락: 우리 매장의 여러 클락을 한 화면에서 보고 바로 조작한다.
 // 구성(어떤 클락·몇 열·무엇을 크게)은 주소에 담겨 새로 고쳐도 유지되고, 이름을 붙여 저장해 둘 수 있다.
+import { AlertSoundButton } from '../../components/AlertSoundButton'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMyStore } from '../../auth/AuthProvider'
@@ -211,6 +212,7 @@ function Screen() {
           <Button size="sm" onClick={() => setDialog('pick')} data-testid="multi-pick">클락 고르기</Button>
           <Button size="sm" onClick={() => setDialog('layouts')} data-testid="multi-layouts">레이아웃</Button>
           <Button size="sm" disabled={shown.length === 0} onClick={() => void copyGuestLink()}>TV 용 주소 복사</Button>
+          <AlertSoundButton className="rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-100 hover:bg-ink-700" />
           {fullscreen.supported && <Button size="sm" onClick={fullscreen.toggle}>{fullscreen.active ? '전체 화면 끝내기' : '전체 화면'}</Button>}
         </div>
       </div>

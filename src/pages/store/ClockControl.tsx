@@ -1,4 +1,5 @@
 // 클락 조작 화면: 미리보기 · 조작 버튼 · 레벨 목록 · 운영 기록.
+import { AlertSoundButton } from '../../components/AlertSoundButton'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ClockFace } from '../../components/ClockFace'
@@ -355,7 +356,11 @@ export default function ClockControl() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
           <div className="aspect-video overflow-hidden rounded-xl border border-ink-700" data-testid="control-preview">
-            <ClockFace clock={clock} />
+            <ClockFace clock={clock} alerts />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-400">
+            <AlertSoundButton className="rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-100 hover:bg-ink-700" />
+            <span className="min-w-0 flex-1 basis-56">레벨이 바뀌거나 브레이크가 시작·종료되면 화면 위에 알림 띠가 뜹니다. 소리는 기기마다 따로 켭니다 (TV 화면에서도 한 번 눌러 켜 주세요).</span>
           </div>
           <ShareLinks clock={clock} />
         </div>

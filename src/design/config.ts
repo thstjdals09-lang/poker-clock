@@ -118,6 +118,8 @@ export interface DesignConfig {
   showInfo: boolean
   showProgress: boolean
   showWallClock: boolean
+  /** 레벨이 바뀌거나 브레이크가 시작·종료될 때 화면 위에 알림 띠를 잠깐 보여 준다 */
+  showAlerts: boolean
 }
 
 const BASE: DesignConfig = {
@@ -159,6 +161,7 @@ const BASE: DesignConfig = {
   showInfo: true,
   showProgress: true,
   showWallClock: false,
+  showAlerts: true,
 }
 
 export interface TemplateInfo {
@@ -296,7 +299,15 @@ export function sanitizeDesign(raw: unknown): DesignConfig {
     showInfo: bool(r.showInfo, d.showInfo),
     showProgress: bool(r.showProgress, d.showProgress),
     showWallClock: bool(r.showWallClock, d.showWallClock),
+    showAlerts: bool(r.showAlerts, d.showAlerts),
   }
+}
+
+/** 이 색 위에 올릴 글자색 (밝은 색 위에는 어두운 글자, 어두운 색 위에는 흰 글자) */
+export function contrastOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16)
+  const luminance = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  return luminance > 0.58 ? '#0b0d10' : '#ffffff'
 }
 
 /** #rrggbb + 투명도 → rgba() */

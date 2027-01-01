@@ -4,6 +4,7 @@
 //   ?k={열쇠}               비공개 게임을 매장 TV 에 띄울 때 쓰는 링크
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { AlertSoundButton } from '../../components/AlertSoundButton'
 import { BreakVideo } from '../../components/BreakVideo'
 import { ClockFace } from '../../components/ClockFace'
 import { LiveNote } from '../../components/status'
@@ -85,15 +86,17 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
           <Link to={`/s/${clock.store.slug}`} className={cx(barButton, 'min-w-0 truncate')}>{clock.store.name}</Link>
           <span className="flex-1" />
           {canPlay && <button type="button" className={cx(barButton, 'whitespace-nowrap text-gold-300')} onClick={bv.play} data-testid="break-video-open">▶ 브레이크 영상</button>}
+          <AlertSoundButton className={cx(barButton, 'whitespace-nowrap')} />
           {fullscreen.supported && <button type="button" className={cx(barButton, 'whitespace-nowrap')} onClick={fullscreen.toggle}>전체 화면</button>}
         </header>
       )}
     >
-      <ClockFace clock={clock} media={bv.media} />
+      <ClockFace clock={clock} media={bv.media} alerts />
 
-      {/* 마우스를 움직일 때만 잠깐 보이는 버튼 (영상이 나오는 동안에는 영상 쪽 버튼과 겹치지 않게 왼쪽에 둔다) */}
-      {bare && (fullscreen.supported || canPlay) && (
-        <div className={cx('absolute top-0 flex gap-2 p-3 transition-opacity duration-300', bv.playing ? 'left-0' : 'right-0', idle ? 'pointer-events-none opacity-0' : 'opacity-100')}>
+      {/* 마우스를 움직일 때만 잠깐 보이는 버튼. 위쪽은 알림 띠와 영상 버튼이 쓰므로 오른쪽 아래에 둔다 */}
+      {bare && (
+        <div className={cx('absolute right-0 bottom-0 flex flex-wrap justify-end gap-2 p-3 transition-opacity duration-300', idle ? 'pointer-events-none opacity-0' : 'opacity-100')}>
+          <AlertSoundButton className={overlayButton} />
           {canPlay && <button type="button" className={overlayButton} onClick={bv.play} data-testid="break-video-open">▶ 브레이크 영상</button>}
           {fullscreen.supported && (
             <button type="button" className={overlayButton} onClick={fullscreen.toggle}>

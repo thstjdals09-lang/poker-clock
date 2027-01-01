@@ -332,6 +332,7 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
             <Toggle checked={config.showNextBreak} onChange={(v) => set('showNextBreak', v)} label="다음 브레이크까지" />
             <Toggle checked={config.showInfo} onChange={(v) => set('showInfo', v)} label="참가 인원·시작 칩" />
             <Toggle checked={config.showWallClock} onChange={(v) => set('showWallClock', v)} label="현재 시각" />
+            <Toggle checked={config.showAlerts} onChange={(v) => set('showAlerts', v)} label="알림 띠" hint="레벨이 바뀌거나 브레이크가 시작·종료될 때 화면 위에 잠깐 보여 줍니다." />
           </Section>
         </div>
       </div>

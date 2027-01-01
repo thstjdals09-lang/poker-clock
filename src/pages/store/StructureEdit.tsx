@@ -21,7 +21,7 @@ const MAX_ROWS = 300
 const MIN_SEC = 10
 const MAX_SEC = 86400
 
-const BLANK_META: Meta = { name: '', description: '', is_default: false, is_template: false, auto_advance: true, allow_manual: true, after_last: 'hold' }
+const BLANK_META: Meta = { name: '', description: '', is_default: false, is_template: false, is_shared: false, auto_advance: true, allow_manual: true, after_last: 'hold' }
 const level = (sb: number, bb: number, ante: number, sec: number): Row => ({
   key: newKey(), kind: 'level', small_blind: sb, big_blind: bb, ante, duration_sec: sec, note: '', is_enabled: true, video_id: null,
 })
@@ -123,7 +123,7 @@ export default function StructureEdit() {
     const s = loaded.structure
     const m: Meta = {
       name: isNew ? `${s.name} (복사)` : s.name, description: s.description, is_default: isNew ? false : s.is_default,
-      is_template: isNew ? false : s.is_template, auto_advance: s.auto_advance, allow_manual: s.allow_manual, after_last: s.after_last,
+      is_template: isNew ? false : s.is_template, is_shared: isNew ? false : s.is_shared, auto_advance: s.auto_advance, allow_manual: s.allow_manual, after_last: s.after_last,
     }
     const list = loaded.levels.map((l) => ({ ...l, key: newKey() }))
     setMeta(m)

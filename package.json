@@ -18,6 +18,7 @@
     "test:load": "node --disable-warning=ExperimentalWarning tools/scripts/load-test.ts",
     "verify:remote": "node --disable-warning=ExperimentalWarning tools/scripts/verify-remote.ts",
     "stack": "node --disable-warning=ExperimentalWarning tools/scripts/dev-stack.ts",
+    "backup": "node --disable-warning=ExperimentalWarning tools/scripts/backup.ts",
     "test:all": "npm test && npm run test:e2e"
   },
   "dependencies": {

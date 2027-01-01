@@ -57,13 +57,21 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
       add('홍보물 목록', hasPromos, hasPromos ? `홍보물 ${lobby.data.promos.length}개` : '전체 목록에 홍보물이 없습니다. supabase db push 로 마이그레이션(…0800_promos)을 먼저 적용하세요.')
     }
 
+    // 덧붙은 기능(일정·신청·신고·조회 수)의 DB 가 올라갔는지. 모르는 종류를 보내므로 아무것도 세지 않는다.
+    const extras = await guest.rpc('track_view', { p_kind: 'verify' })
+    add('덧붙은 기능', !extras.error, extras.error ? `track_view 실패: ${extras.error.message}. supabase db push 로 마이그레이션(…1100_extras)을 먼저 적용하세요.` : '조회 수·신청·신고 함수가 올라가 있음')
+
     // 2. 손님은 테이블과 운영 함수에 닿지 못한다
     const open: string[] = []
-    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'promos']) {
+    const tables = [
+      'stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'promos',
+      'store_applications', 'promo_reports', 'usage_daily', 'client_errors',
+    ]
+    for (const table of tables) {
       const res = await guest.from(table).select('*').limit(1)
       if (!res.error) open.push(table)
     }
-    add('테이블 직접 읽기 차단', open.length === 0, open.length ? `손님이 읽을 수 있는 테이블: ${open.join(', ')}` : '9개 테이블 모두 거절')
+    add('테이블 직접 읽기 차단', open.length === 0, open.length ? `손님이 읽을 수 있는 테이블: ${open.join(', ')}` : `${tables.length}개 테이블 모두 거절`)
 
     const openFns: string[] = []
     for (const [fn, args] of [
@@ -72,11 +80,17 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
       ['my_context', {}],
       ['admin_stores', {}],
       ['admin_set_promo_blocked', { p_id: NOBODY, p_blocked: true }],
+      ['admin_applications', {}],
+      ['admin_reports', {}],
+      ['admin_usage', {}],
+      ['admin_errors', {}],
+      ['repeat_materialize', {}],
+      ['shared_structures', {}],
     ] as const) {
       const res = await guest.rpc(fn, args)
       if (!res.error) openFns.push(fn)
     }
-    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 5개 모두 거절')
+    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 11개 모두 거절')
 
     // 3. 실시간 채널
     const lobbyStatus = await subscribe(guest, 'lobby')

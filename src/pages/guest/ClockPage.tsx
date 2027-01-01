@@ -16,6 +16,7 @@ import { useClockFeed, useClockView } from '../../data/hooks'
 import { clocksSource } from '../../data/sources'
 import { clockTitle, type ClockData } from '../../data/types'
 import { isUuid } from '../../lib/ids'
+import { trackView } from '../../lib/track'
 import { useFullscreen, useIdle, useWakeLock } from '../../lib/tv'
 
 const overlayButton = 'rounded-lg bg-black/65 px-3 py-2 text-sm font-medium text-white backdrop-blur hover:bg-black/85'
@@ -77,6 +78,10 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
   const bv = useBreakMedia(clock, !idle)
   // TV·전체 화면에서는 클락만 보인다. 그 밖에는 돌아가기 줄을 클락 위에 따로 둔다 (클락을 가리지 않게).
   const bare = tv || fullscreen.active
+  // 손님이 연 게임 화면만 센다 (매장의 TV 화면은 세지 않는다)
+  useEffect(() => {
+    if (!tv) trackView('clock', clock.store_id)
+  }, [tv, clock.store_id])
   const canPlay = bv.video !== null && !bv.playing
   const [info, setInfo] = useState(false)
 

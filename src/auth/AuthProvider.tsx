@@ -28,6 +28,8 @@ export interface MyStore {
   phone: string
   hours: string
   links: StoreLink[]
+  /** 손님 화면에서 이 매장을 나타내는 색 이름 ('' = 기본) */
+  accent: string
   logo_path: string | null
   is_active: boolean
   is_listed: boolean

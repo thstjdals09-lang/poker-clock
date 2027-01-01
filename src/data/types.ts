@@ -20,6 +20,8 @@ export interface PublicStore extends StoreBrief {
   phone: string
   hours: string
   links: StoreLink[]
+  /** 매장 강조색 이름 ('' = 기본) */
+  accent?: string
   assets_rev: number
   /** 지금 보이는 홍보물 수 (전체 목록에서만 온다) */
   promo_count?: number

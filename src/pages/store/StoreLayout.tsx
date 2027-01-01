@@ -1,5 +1,5 @@
 // 매장 운영 화면의 틀: 메뉴와, 모든 메뉴가 함께 쓰는 "우리 매장 클락" 실시간 목록.
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { NavLink, Outlet, useSearchParams } from 'react-router'
 import { useAuth, useMyStore } from '../../auth/AuthProvider'
 import { RequireRole } from '../../auth/RequireRole'
@@ -11,6 +11,8 @@ import type { ClockCommand } from '../../data/commands'
 import { useClockFeed, type Feed } from '../../data/hooks'
 import { staffSource, type StaffData } from '../../data/sources'
 import type { ClockData } from '../../data/types'
+import { rpc } from '../../lib/api'
+import { staff } from '../../lib/supabase'
 
 interface StoreData {
   feed: Feed<StaffData>
@@ -45,6 +47,18 @@ function Shell({ children }: { children: ReactNode }) {
   const feed = useClockFeed(`staff:${store.id}`, () => staffSource(store.id))
 
   const send = useClockSend(feed)
+
+  // 매주 반복하는 게임: 앞으로 7일 안의 빠진 날짜를 채운다 (운영 화면을 열 때 한 번)
+  const refresh = feed.refresh
+  useEffect(() => {
+    let alive = true
+    rpc<number>(staff(), 'repeat_materialize').then((made) => {
+      if (alive && made > 0) void refresh()
+    }, () => {})
+    return () => {
+      alive = false
+    }
+  }, [store.id, refresh])
 
   const value = useMemo(() => ({ feed, send }), [feed, send])
   // 조작 창(멀티 클락에서 따로 연 좁은 창)에는 메뉴 없이 내용만 보여 준다

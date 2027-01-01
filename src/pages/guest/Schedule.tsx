@@ -1,6 +1,6 @@
 // 손님 일정표: 오늘부터 7일 동안 어느 매장에서 어떤 게임이 열리는지. 시작 시각이 정해진 게임은 캘린더에 넣을 수 있다.
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { SectionTitle } from '../../components/Brand'
 import { PrizeTags } from '../../components/ClockRow'
 import { CalendarIcon } from '../../components/icons'
@@ -9,6 +9,7 @@ import { EmptyState, ErrorNote, Loading, Select, cx } from '../../components/ui'
 import { prizeOf, useClockFeed, useServerSecond, useStatuses } from '../../data/hooks'
 import { lobbySource } from '../../data/sources'
 import type { ClockData, PublicStore } from '../../data/types'
+import { trackView } from '../../lib/track'
 import { timelineTotalMs } from '../../engine/clock'
 import { WEEKDAYS, dayLabel, groupByDay, icsFor, kstDate, kstTime, kstWeekday, type ScheduleGame } from '../../engine/schedule'
 
@@ -89,9 +90,13 @@ export default function Schedule() {
   const now = useServerSecond()
   const today = kstDate(now)
   const statuses = useStatuses(feed.clocks)
+  useEffect(() => trackView('schedule'), [])
   const stores = feed.extra?.stores ?? []
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
-  const [storeId, setStoreId] = useState('')
+  const [params] = useSearchParams()
+  const [wanted, setStoreId] = useState(params.get('store') ?? '')
+  // 주소로 받은 매장이 목록에 없으면(없어졌거나 잘못된 값) 모든 매장을 보여 준다
+  const storeId = wanted !== '' && stores.length > 0 && !storeById.has(wanted) ? '' : wanted
   const [picked, setPicked] = useState<string | null>(null)
 
   // 게임마다 한 줄 (테이블이 여러 개면 첫 테이블을 대표로)

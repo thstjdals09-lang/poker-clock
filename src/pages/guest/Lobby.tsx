@@ -1,13 +1,13 @@
 // 손님 첫 화면: 매장들의 홍보물, 그리고 어느 매장에서 어떤 게임이 열리는지.
 import { StarIcon } from '../../components/icons'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { PromoPoster, PromoViewer } from '../../components/Promo'
 import { LiveNote } from '../../components/status'
 import { Emblem, SectionTitle, Ticker } from '../../components/Brand'
 import { FavoriteButton } from '../../components/Favorite'
-import { Button, EmptyState, ErrorNote, Input, Loading, Select, cx } from '../../components/ui'
+import { Button, EmptyState, ErrorNote, Input, Select, cx } from '../../components/ui'
 import { prizeOf, useClockFeed, useStatuses } from '../../data/hooks'
 import { seoulDate } from '../../data/promos'
 import { lobbySource } from '../../data/sources'
@@ -17,6 +17,9 @@ import { regionList, regionOf } from '../../engine/region'
 import { useFavorites } from '../../lib/favorites'
 import { serverNow } from '../../lib/server-time'
 import { assetUrl } from '../../lib/supabase'
+import { trackView } from '../../lib/track'
+import { accentColor } from '../../lib/accent'
+import { listedToday } from '../../engine/schedule'
 
 type StatusFilter = 'all' | 'live' | 'running' | 'break' | 'scheduled'
 
@@ -97,6 +100,34 @@ function OverlayCard({ clock, prize }: { clock: ClockData; prize: PrizeView }) {
   )
 }
 
+/** 불러오는 동안: 제목과 매장 칸이 들어올 자리를 미리 보여 준다 */
+function LobbySkeleton() {
+  return (
+    <div role="status" aria-label="매장 현황을 불러오는 중" data-testid="lobby-skeleton">
+      <div className="mb-6 flex flex-col items-center gap-4 sm:flex-row sm:gap-8">
+        <div className="oh-skel h-36 w-56 flex-none sm:h-40 sm:w-64" />
+        <div className="w-full flex-1 space-y-3">
+          <div className="oh-skel mx-auto h-9 w-4/5 sm:mx-0" />
+          <div className="oh-skel mx-auto h-4 w-3/5 sm:mx-0" />
+        </div>
+      </div>
+      <div className="oh-skel mb-6 h-10 w-full" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="oh-card space-y-3 p-4">
+            <div className="flex items-center gap-3">
+              <div className="oh-skel size-12 flex-none" />
+              <div className="flex-1 space-y-2"><div className="oh-skel h-4 w-2/5" /><div className="oh-skel h-3 w-3/5" /></div>
+            </div>
+            <div className="oh-skel h-12 w-full" />
+            <div className="oh-skel h-12 w-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function Lobby() {
   const feed = useClockFeed('lobby', lobbySource)
   const [query, setQuery] = useState('')
@@ -105,10 +136,10 @@ export default function Lobby() {
   const [allPromos, setAllPromos] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const statuses = useStatuses(feed.clocks)
+  useEffect(() => trackView('lobby'), [])
 
   const stores = useMemo(() => feed.extra?.stores ?? [], [feed.extra])
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
-  const notice = feed.extra?.settings.notice?.trim()
   const q = query.trim().toLowerCase()
   const favorites = useFavorites()
   // 매장 고르기 상자의 값: '' 전체 · 'r:서울' 지역 · 그 밖에는 매장 id
@@ -124,7 +155,8 @@ export default function Lobby() {
   }, [storeId, stores])
 
   // 화면을 열어 둔 사이 기간이 끝난 것은 뺀다 (서버는 읽는 순간의 날짜로 골라 준다)
-  const today = seoulDate(serverNow())
+  const nowMs = serverNow()
+  const today = seoulDate(nowMs)
   const livePromos = useMemo(
     () => (feed.extra?.promos ?? []).filter((p) => storeById.has(p.store_id) && (!p.ends_on || p.ends_on >= today)),
     [feed.extra, storeById, today],
@@ -151,16 +183,18 @@ export default function Lobby() {
     return stores
       .filter((s) => inScope(s.id))
       .map((store) => {
-        const mine = feed.clocks.filter((c) => c.store_id === store.id)
+        // 내일 이후의 게임은 일정표에만 (매주 반복하는 게임이 7일치씩 쌓여 목록을 덮지 않게)
+        const all = feed.clocks.filter((c) => c.store_id === store.id)
+        const mine = all.filter((c) => listedToday({ start_ms: c.start_ms, event_date: c.event_date, status: statuses.get(c.id) ?? 'scheduled' }, nowMs))
         const storeHit = q !== '' && store.name.toLowerCase().includes(q)
         // 검색어가 매장 이름에 맞으면 그 매장의 게임을 모두, 아니면 게임 이름이 맞는 것만
         const clocks = mine.filter((c) => matchStatus(c) && (q === '' || storeHit || `${c.name} ${c.label}`.toLowerCase().includes(q)))
-        return { store, clocks, storeHit, total: mine.length }
+        return { store, clocks, storeHit, total: mine.length, later: new Set(all.filter((c) => !mine.includes(c)).map((c) => c.tournament_id)).size }
       })
       .filter((g) => (q === '' && filter === 'all' ? true : g.clocks.length > 0 || (g.storeHit && filter === 'all')))
       // 즐겨찾는 매장을 맨 위로, 그다음 게임이 있는 매장
       .sort((a, b) => Number(favorites.includes(b.store.id)) - Number(favorites.includes(a.store.id)) || Number(b.clocks.length > 0) - Number(a.clocks.length > 0))
-  }, [stores, feed.clocks, statuses, filter, inScope, q, favorites])
+  }, [stores, feed.clocks, statuses, filter, inScope, q, favorites, today])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // 오버레이가 난 게임: 아직 끝나지 않은 것만, 게임마다 한 번(테이블이 여러 개여도), 개런티 대비 모자란 비율이 큰 순서로
   const overlays = useMemo(() => {
@@ -182,7 +216,7 @@ export default function Lobby() {
     return s === 'running' || s === 'break' || s === 'paused'
   }).length
 
-  if (feed.status === 'loading') return <Loading label="매장 현황을 불러오는 중" />
+  if (feed.status === 'loading') return <LobbySkeleton />
   if (feed.status === 'error') return <ErrorNote message={feed.error ?? '불러오지 못했습니다.'} onRetry={() => void feed.refresh()} />
 
   const shownPromos = allPromos ? promos : promos.slice(0, PROMO_FOLD)
@@ -190,10 +224,6 @@ export default function Lobby() {
 
   return (
     <div>
-      {notice && (
-        <div className="mb-4 rounded-xl border-2 border-gold-500/40 bg-gold-400/10 px-4 py-2.5 text-sm text-gold-300" role="note">{notice}</div>
-      )}
-
       {/* 첫 화면의 얼굴: 둥근 로고, 큰 제목, 흘러가는 띠 */}
       <div className="mb-5 flex flex-col items-center gap-4 sm:flex-row sm:gap-8">
         <Emblem className="w-56 flex-none sm:w-64 lg:w-80" />
@@ -283,8 +313,9 @@ export default function Lobby() {
           <EmptyState title="조건에 맞는 매장이나 게임이 없습니다" description="검색어나 상태 선택을 바꿔 보세요." action={<Button onClick={() => { setQuery(''); setFilter('all'); setStoreId('') }}>조건 지우기</Button>} />
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {groups.map(({ store, clocks, total }) => (
+            {groups.map(({ store, clocks, total, later }) => (
               <section key={store.id} className="flex min-w-0 flex-col overflow-hidden oh-card" data-testid="store-card">
+                <div className="h-2 flex-none border-b-2 border-[color:var(--line)]" style={{ background: accentColor(store.accent) }} data-testid="store-accent" data-accent={store.accent ?? ''} aria-hidden="true" />
                 <div className="flex items-center gap-2 border-b-2 border-[color:var(--line)] pr-3" data-favorite={favorites.includes(store.id) ? '1' : '0'}>
                   <Link to={`/s/${store.slug}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 hover:opacity-85" aria-label={`${store.name} 매장 정보 보기`}>
                     <StoreLogo store={store} className="size-12" />
@@ -299,7 +330,7 @@ export default function Lobby() {
                 </div>
                 {clocks.length === 0 ? (
                   <p className="flex-1 px-4 py-6 text-center text-sm text-ink-400">
-                    {total === 0 ? '지금 열린 게임이 없습니다' : '조건에 맞는 게임이 없습니다'}
+                    {total === 0 ? (later > 0 ? '오늘 열리는 게임이 없습니다' : '지금 열린 게임이 없습니다') : '조건에 맞는 게임이 없습니다'}
                   </p>
                 ) : (
                   <ul className="flex-1 divide-y divide-ink-700">
@@ -312,6 +343,11 @@ export default function Lobby() {
                     ))}
                   </ul>
                 )}
+                {later > 0 && (
+                  <Link to={`/schedule?store=${store.id}`} className="block border-t border-ink-700 px-4 py-2 text-xs font-semibold text-gold-300 hover:bg-ink-800" data-testid="store-later">
+                    이후 일정의 게임 {later}개 · 일정표에서 보기 ›
+                  </Link>
+                )}
                 <StorePromos store={store} promos={promosOf.get(store.id) ?? []} />
               </section>
             ))}
@@ -320,7 +356,7 @@ export default function Lobby() {
       </section>
 
       {viewingPromo && (
-        <PromoViewer promo={viewingPromo} store={storeById.get(viewingPromo.store_id)} onClose={() => setViewing(null)} />
+        <PromoViewer promo={viewingPromo} store={storeById.get(viewingPromo.store_id)} onClose={() => setViewing(null)} reportable />
       )}
     </div>
   )

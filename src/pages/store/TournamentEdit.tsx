@@ -39,12 +39,16 @@ interface Form {
   addon_price: string
   /** 입상 비율(%), 1등부터 */
   payouts: string[]
+  /** 매주 반복할 요일 (0=일 … 6=토) */
+  repeat_days: number[]
 }
+
+const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
 
 const EMPTY: Form = {
   name: '', description: '', date: '', time: '', auto_start: false, entries: '', starting_chips: '', structure_id: '', design_id: '',
   break_video: sanitizeBreakVideo(null), is_public: true, logo_path: null, reg_close_level: '', reg_close_after_break: false,
-  buy_in: '', prize_unit: '', guarantee: '', addon_chips: '', addon_price: '', payouts: [],
+  buy_in: '', prize_unit: '', guarantee: '', addon_chips: '', addon_price: '', payouts: [], repeat_days: [],
 }
 
 const numText = (v: number | null): string => (v === null ? '' : String(v))
@@ -72,6 +76,7 @@ function toForm(t: TournamentRow): Form {
     addon_chips: numText(t.addon_chips),
     addon_price: numText(t.addon_price),
     payouts: sanitizePayouts(t.payouts).map(String),
+    repeat_days: Array.isArray(t.repeat_days) ? [...t.repeat_days].sort() : [],
   }
 }
 
@@ -273,6 +278,8 @@ export default function TournamentEdit() {
   }
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }))
+  // 반복으로 만들어진 게임은 다시 반복의 원본이 되지 않는다
+  const isChild = !isNew && !!loaded?.repeat_source_id
   const entries = optionalInt(form.entries, 100000)
   const chips = optionalInt(form.starting_chips, 100000000000)
   const startAt = combineDateTime(form.date, form.time)
@@ -340,8 +347,18 @@ export default function TournamentEdit() {
       reg_close_level: regLevel ?? null,
       reg_close_after_break: form.reg_close_after_break && regLevel !== null,
     }
+    // 매주 반복: 요일을 적어 두고, 앞으로 7일 안의 빠진 날짜 게임을 바로 만든다
+    const repeats = isChild ? [] : form.repeat_days
+    // 게임 만들기가 실패해도 저장은 끝난 것이다. 빠진 날짜는 운영 화면을 다시 열 때 만들어진다
+    const materialize = async () => {
+      if (repeats.length > 0) await rpc<number>(staff(), 'repeat_materialize').catch(() => 0)
+    }
     if (isNew) {
       const res = await rpc<{ tournament_id: string; clock_id: string }>(staff(), 'create_tournament', { p: values })
+      if (repeats.length > 0) {
+        unwrap(await staff().from('tournaments').update({ repeat_days: repeats }).eq('id', res.tournament_id).select('id'))
+        await materialize()
+      }
       await feed.refresh()
       feedback.ok('토너먼트를 만들었습니다.')
       navigate(`/store/clocks/${res.clock_id}`, { replace: true })
@@ -357,7 +374,8 @@ export default function TournamentEdit() {
       })
       if (!sure) return
     }
-    unwrap(await staff().from('tournaments').update(values).eq('id', before.id).select('id'))
+    unwrap(await staff().from('tournaments').update(isChild ? values : { ...values, repeat_days: repeats }).eq('id', before.id).select('id'))
+    await materialize()
     if (before.logo_path && before.logo_path !== form.logo_path) void removeImage(before.logo_path)
     let failed = 0
     if (structureChanged) {
@@ -420,6 +438,39 @@ export default function TournamentEdit() {
               label="시작 시간에 자동으로 시작"
               hint={startAt === null ? '날짜와 시작 시간을 정하면 켤 수 있습니다.' : '켜 두면 그 시각에 클락이 스스로 시작합니다. 꺼 두면 운영자가 시작 버튼을 눌러야 합니다.'}
             />
+          </div>
+          <div className="sm:col-span-2" data-testid="repeat-field">
+            <span className="mb-1.5 block text-sm font-medium text-ink-200">매주 반복 (선택)</span>
+            {isChild ? (
+              <p className="text-sm text-ink-300">
+                반복 게임으로 만들어진 게임입니다. 요일은 <Link to={`/store/tournaments/${loaded!.repeat_source_id}`} className="font-semibold text-gold-300 underline underline-offset-2">원본 게임</Link>에서 바꿉니다.
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="반복할 요일">
+                  {WEEKDAY_NAMES.map((name, day) => {
+                    const on = form.repeat_days.includes(day)
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`${name}요일`}
+                        onClick={() => set({ repeat_days: on ? form.repeat_days.filter((d) => d !== day) : [...form.repeat_days, day].sort() })}
+                        className={cx('oh-wobble-2 size-10 border-2 text-sm font-extrabold', on ? 'border-[color:var(--line)] bg-gold-400 text-night shadow-[2px_2px_0_0_var(--line)]' : 'border-[color:var(--line-soft)] text-ink-200 hover:bg-ink-800')}
+                      >
+                        {name}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-1.5 text-xs text-ink-400">
+                  {form.repeat_days.length === 0
+                    ? '요일을 고르면 같은 설정의 게임이 그 요일마다 자동으로 만들어집니다 (앞으로 7일치, 엔트리는 비운 채로).'
+                    : `매주 ${form.repeat_days.map((d) => WEEKDAY_NAMES[d]).join('·')}요일${form.time ? ` ${form.time}` : ''}에 같은 설정의 게임이 만들어집니다. 쉬는 날의 게임은 지우면 다시 만들어지지 않습니다.`}
+                </p>
+              </>
+            )}
           </div>
           <Field label="스트럭쳐" className="sm:col-span-2" hint={selected ? `레벨 ${selected.levels}개 · 브레이크 ${selected.breaks}회 · 전체 ${formatDuration(selected.total_sec)}` : undefined}>
             <div className="flex flex-wrap gap-2">

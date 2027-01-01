@@ -1,5 +1,5 @@
 // 주소와 화면 연결.
-//   손님:   /  ·  /schedule  ·  /s/{매장}  ·  /c/{클락}
+//   손님:   /  ·  /schedule  ·  /s/{매장}  ·  /c/{클락}  ·  /apply  ·  /terms
 //   매장:   /store/login  ·  /store/...
 //   관리자: /admin/login  ·  /admin/...
 // 손님 화면과 운영 화면은 코드 묶음도 나뉜다. 손님이 받는 파일에는 운영 화면 코드가 들어 있지 않다.
@@ -7,10 +7,13 @@ import type { ComponentType } from 'react'
 import { createHashRouter, isRouteErrorResponse, Link, Navigate, RouterProvider, useRouteError } from 'react-router'
 import { Button, FeedbackProvider } from './components/ui'
 import { env } from './lib/env'
+import { reportError } from './lib/error-report'
 import ClockPage from './pages/guest/ClockPage'
 import GuestLayout from './pages/guest/GuestLayout'
 import Lobby from './pages/guest/Lobby'
+import Apply from './pages/guest/Apply'
 import Schedule from './pages/guest/Schedule'
+import Terms from './pages/guest/Terms'
 import StorePage from './pages/guest/StorePage'
 
 function Problem({ title, detail }: { title: string; detail: string }) {
@@ -29,6 +32,7 @@ function Problem({ title, detail }: { title: string; detail: string }) {
 function RouteError() {
   const error = useRouteError()
   console.error(error)
+  if (!isRouteErrorResponse(error)) reportError(error)
   if (isRouteErrorResponse(error) && error.status === 404) {
     return <Problem title="없는 주소입니다" detail="주소를 다시 확인해 주세요." />
   }
@@ -49,6 +53,8 @@ const router = createHashRouter([
           { path: '/', element: <Lobby /> },
           { path: 'schedule', element: <Schedule /> },
           { path: 's/:slug', element: <StorePage /> },
+          { path: 'apply', element: <Apply /> },
+          { path: 'terms', element: <Terms /> },
           // 예전 손님용 멀티뷰 주소. 지금은 매장 운영 화면(/store/multi)에만 있다.
           { path: 'multi', element: <Navigate to="/" replace /> },
         ],
@@ -87,6 +93,8 @@ const router = createHashRouter([
               { index: true, ...page(() => import('./pages/admin/Stores')) },
               { path: 'stores/:storeId', ...page(() => import('./pages/admin/StoreDetail')) },
               { path: 'live', ...page(() => import('./pages/admin/Live')) },
+              { path: 'inbox', ...page(() => import('./pages/admin/Inbox')) },
+              { path: 'usage', ...page(() => import('./pages/admin/Usage')) },
               { path: 'settings', ...page(() => import('./pages/admin/Settings')) },
             ],
           },

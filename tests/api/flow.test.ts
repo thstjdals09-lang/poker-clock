@@ -77,6 +77,49 @@ describe('계정 발급과 로그인', () => {
     expect(await count()).toBe(before)
   })
 
+  it('관리자 계정: 관리자만 목록을 보고 추가·비밀번호 변경·삭제를 한다. 자기 계정은 지울 수 없다', async () => {
+    const tag = Math.random().toString(36).slice(2, 8)
+    const loginId = `subadmin${tag}`
+    // 매장 계정과 손님은 쓸 수 없다
+    for (const action of ['list_admins', 'create_admin', 'reset_admin_password', 'delete_admin']) {
+      expect(await adminCall(a.c, { action, login_id: `evil${tag}`, password: 'password1234', user_id: 'x' }), action).toMatchObject({ ok: false, error: 'forbidden' })
+      expect((await adminCall(client(), { action, login_id: `evil${tag}`, password: 'password1234', user_id: 'x' })).ok, action).toBe(false)
+    }
+    const me = (await rpc(admin, 'my_context')).user.id
+    expect(await adminCall(admin, { action: 'create_admin', login_id: 'A b', password: 'password1234' })).toMatchObject({ ok: false, error: 'invalid_login_id' })
+    expect(await adminCall(admin, { action: 'create_admin', login_id: loginId, password: 'short' })).toMatchObject({ ok: false, error: 'invalid_password' })
+    expect(await adminCall(admin, { action: 'create_admin', login_id: a.loginId, password: 'password1234' })).toMatchObject({ ok: false, error: 'login_id_taken' })
+
+    const made = await adminCall(admin, { action: 'create_admin', login_id: loginId, password: 'first-pass-1234', display_name: '부관리자' })
+    expect(made).toMatchObject({ ok: true })
+    const sub = await login(loginId, 'first-pass-1234')
+    expect(await rpc(sub, 'my_context')).toMatchObject({ active: true, store: null, user: { role: 'super_admin', login_id: loginId, display_name: '부관리자' } })
+    const listed = await adminCall(admin, { action: 'list_admins' })
+    expect(listed.me).toBe(me)
+    expect(listed.admins.map((x: any) => x.login_id)).toEqual(expect.arrayContaining(['admin', loginId]))
+    expect(Object.keys(listed.admins[0]).sort(), '비밀번호·이메일 같은 값은 내려가지 않는다').toEqual(['created_at', 'display_name', 'id', 'is_active', 'login_id'])
+
+    // 매장 운영자용 기능으로는 관리자 계정을, 관리자용 기능으로는 운영자 계정을 건드릴 수 없다
+    const operatorId = (await rpc(a.c, 'my_context')).user.id
+    expect(await adminCall(admin, { action: 'reset_password', user_id: made.user_id, password: 'password1234' })).toMatchObject({ ok: false, error: 'not_found' })
+    expect(await adminCall(admin, { action: 'reset_admin_password', user_id: operatorId, password: 'password1234' })).toMatchObject({ ok: false, error: 'not_found' })
+    expect(await adminCall(admin, { action: 'delete_admin', user_id: operatorId })).toMatchObject({ ok: false, error: 'not_found' })
+    expect((await rpc(a.c, 'my_context')).active).toBe(true)
+
+    expect(await adminCall(admin, { action: 'reset_admin_password', user_id: made.user_id, password: 'second-pass-1234' })).toMatchObject({ ok: true })
+    await expect(login(loginId, 'first-pass-1234')).rejects.toThrow(/Invalid login credentials/)
+    await login(loginId, 'second-pass-1234')
+
+    // 자기 계정은 지울 수 없다 (관리자가 한 명도 없게 되지 않는다)
+    expect(await adminCall(admin, { action: 'delete_admin', user_id: me })).toMatchObject({ ok: false, error: 'self' })
+    expect(await adminCall(sub, { action: 'delete_admin', user_id: made.user_id })).toMatchObject({ ok: false, error: 'self' })
+    expect(await adminCall(admin, { action: 'delete_admin', user_id: made.user_id })).toMatchObject({ ok: true })
+    await expect(login(loginId, 'second-pass-1234')).rejects.toThrow(/Invalid login credentials/)
+    // 지워진 관리자의 남은 접속은 더 이상 관리자가 아니다
+    expect(await adminCall(sub, { action: 'list_admins' })).toMatchObject({ ok: false })
+    expect((await adminCall(admin, { action: 'list_admins' })).admins.some((x: any) => x.login_id === loginId)).toBe(false)
+  })
+
   it('비밀번호 재설정, 계정 비활성화', async () => {
     const s = await makeStore(admin, 'temp')
     const [{ accounts }] = (await rpc<any[]>(admin, 'admin_stores')).filter((x) => x.id === s.storeId)

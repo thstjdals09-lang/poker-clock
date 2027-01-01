@@ -4,11 +4,16 @@ import { closeDb, guest, sql } from './helpers.ts'
 
 afterAll(closeDb)
 
-const PUBLIC_FUNCTIONS = ['public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_store', 'server_now']
+const PUBLIC_FUNCTIONS = [
+  'apply_store', 'public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_store',
+  'report_error', 'report_promo', 'server_now', 'track_view',
+]
 const AUTHENTICATED_FUNCTIONS = [
-  'add_clock', 'admin_clocks', 'admin_create_store', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
-  'admin_update_store', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
-  'group_command', 'my_context', 'my_storage_usage', 'rotate_display_key', 'save_structure', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count', 'update_my_profile',
+  'add_clock', 'admin_applications', 'admin_clear_applications', 'admin_clear_errors', 'admin_clocks', 'admin_close_reports', 'admin_create_store', 'admin_errors', 'admin_reports',
+  'admin_retire_admin', 'admin_set_application', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
+  'admin_update_store', 'admin_usage', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
+  'group_command', 'import_structure', 'my_context', 'my_storage_usage', 'my_usage', 'repeat_materialize', 'rotate_display_key', 'save_structure',
+  'shared_structures', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count', 'update_my_profile',
 ]
 
 describe('테이블 권한', () => {
@@ -46,6 +51,8 @@ describe('테이블 권한', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' order by c.relname`)
     expect(Object.fromEntries(rows.map((r) => [r.relname, r.privs]))).toEqual({
+      // 신청·신고·통계·오류 기록은 테이블을 열지 않는다 (함수로만 드나든다)
+      client_errors: '', promo_reports: '', rate_hits: '', rate_salt: '', store_applications: '', usage_daily: '',
       clock_events: 'select',
       clock_groups: 'select,insert,update,delete',
       designs: 'select,insert,update,delete',
@@ -74,7 +81,7 @@ describe('테이블 권한', () => {
     expect(rows.map((r) => `${r.t}.${r.c}`)).toEqual([
       'promos.body', 'promos.ends_on', 'promos.image_path', 'promos.is_visible', 'promos.link_url', 'promos.sort_order',
       'promos.starts_on', 'promos.title',
-      'stores.address', 'stores.default_design_id', 'stores.description', 'stores.hours', 'stores.is_listed', 'stores.links',
+      'stores.accent', 'stores.address', 'stores.default_design_id', 'stores.description', 'stores.hours', 'stores.is_listed', 'stores.links',
       'stores.logo_path', 'stores.name', 'stores.phone',
       'tournament_clocks.design_id', 'tournament_clocks.group_id', 'tournament_clocks.is_hidden',
       'tournament_clocks.label', 'tournament_clocks.sort_order',

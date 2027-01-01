@@ -3,7 +3,7 @@
 // 손님 화면에도 그대로 전달되므로, 쓰기 전에 항상 sanitizeDesign 으로 검증한다
 // (정해진 항목·색 형식·범위만 통과시켜 저장된 값이 화면 스타일에 그대로 끼어들지 못하게 한다).
 
-export const TEMPLATE_IDS = ['hunter', 'classic', 'broadcast', 'minimal', 'casino', 'custom'] as const
+export const TEMPLATE_IDS = ['hunter', 'classic', 'broadcast', 'minimal', 'casino', 'neon', 'paper', 'custom'] as const
 export type TemplateId = (typeof TEMPLATE_IDS)[number]
 
 export const LAYOUT_IDS = ['center', 'focus', 'blinds', 'split', 'mirror', 'sidebar', 'lower'] as const
@@ -241,6 +241,32 @@ export const TEMPLATES: TemplateInfo[] = [
       textColor: '#fff6dc', mutedColor: '#d9b98a', accentColor: '#f6c544', timerColor: '#ffe9a6', blindsColor: '#ffffff',
       panelColor: '#0d0204', panelOpacity: 0.6, borderWidth: 3, borderColor: '#f6c544', radius: 3,
       animation: 'glow', warnColor: '#ffffff', breakColor: '#f6c544',
+    },
+  },
+  {
+    id: 'neon',
+    name: '네온',
+    description: '검은 바탕에 분홍·청록 빛. 디지털 숫자와 아래쪽 정보 줄',
+    config: {
+      ...BASE, template: 'neon', layout: 'lower',
+      bgMode: 'linear', bgColor: '#0b0616', bgColor2: '#12082a',
+      titleFont: 'condensed', blindsFont: 'condensed', timerFont: 'digital',
+      textColor: '#f3ecff', mutedColor: '#a79bc8', accentColor: '#ff5fb7', timerColor: '#7df9ff', blindsColor: '#ffffff',
+      panelColor: '#08040f', panelOpacity: 0.7, borderWidth: 2, borderColor: '#ff5fb7', radius: 2,
+      animation: 'glow', warnColor: '#ffe066', breakColor: '#7df9ff',
+    },
+  },
+  {
+    id: 'paper',
+    name: '종이 포스터',
+    description: '크림색 종이에 검은 글자와 주황. 밝은 매장에서 잘 보이는 밝은 화면',
+    config: {
+      ...BASE, template: 'paper', layout: 'blinds',
+      bgMode: 'solid', bgColor: '#f6efdf', bgColor2: '#f6efdf',
+      titleFont: 'poster', blindsFont: 'poster', timerFont: 'condensed',
+      textColor: '#16201f', mutedColor: '#4f5a56', accentColor: '#b85c07', timerColor: '#091114', blindsColor: '#091114',
+      panelColor: '#fffdf8', panelOpacity: 0.9, borderWidth: 3, borderColor: '#091114', radius: 2,
+      animation: 'none', warnColor: '#c62828', breakColor: '#1f6f99',
     },
   },
   {

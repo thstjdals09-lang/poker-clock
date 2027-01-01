@@ -24,6 +24,8 @@ function Shell() {
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto" aria-label="관리자 메뉴">
             <NavLink to="/admin" end className={link}>매장 관리</NavLink>
             <NavLink to="/admin/live" className={link}>전체 토너먼트</NavLink>
+            <NavLink to="/admin/inbox" className={link}>접수함</NavLink>
+            <NavLink to="/admin/usage" className={link}>이용 통계</NavLink>
             <NavLink to="/admin/settings" className={link}>서비스 설정</NavLink>
           </nav>
           <span className="text-xs text-ink-300">{auth.user?.display_name || auth.user?.login_id}</span>

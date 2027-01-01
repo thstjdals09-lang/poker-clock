@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayLabel, gameDay, groupByDay, icsFor, kstDate, kstMidnight, kstTime, kstWeekday, type ScheduleGame } from '../../src/engine/schedule.ts'
+import { dayLabel, gameDay, groupByDay, icsFor, kstDate, kstMidnight, kstTime, kstWeekday, listedToday, type ScheduleGame } from '../../src/engine/schedule.ts'
 
 // 2027-01-12 (화) 15:00 한국 시간
 const NOW = Date.parse('2027-01-12T06:00:00Z')
@@ -90,5 +90,25 @@ describe('icsFor', () => {
     for (const line of long.split('\r\n')) expect(encoder.encode(line).length).toBeLessThanOrEqual(75)
     expect(long.replace(/\r\n /g, '')).toContain(`SUMMARY:${'가'.repeat(60)}`)
     expect(long).toContain('DTEND:20270114T130000Z')
+  })
+})
+
+describe('오늘의 게임에 올릴 게임', () => {
+  it('진행 중·끝난 게임, 오늘 날짜의 게임, 날짜 없는 게임은 올린다', () => {
+    expect(listedToday(game({ tournament_id: 'a', status: 'running', start_ms: at('2027-01-20T10:00:00Z') }), NOW)).toBe(true)
+    expect(listedToday(game({ tournament_id: 'b', status: 'finished' }), NOW)).toBe(true)
+    expect(listedToday(game({ tournament_id: 'c', start_ms: at('2027-01-12T14:00:00Z') }), NOW), '오늘 23:00').toBe(true)
+    expect(listedToday(game({ tournament_id: 'd', start_ms: at('2027-01-12T01:00:00Z') }), NOW), '시작 시각이 지났는데 아직 시작 전').toBe(true)
+    expect(listedToday(game({ tournament_id: 'e', event_date: '2027-01-12' }), NOW)).toBe(true)
+    expect(listedToday(game({ tournament_id: 'f' }), NOW)).toBe(true)
+  })
+
+  it('내일 이후의 게임은 일정표로 보낸다. 단 6시간 안에 시작하면(자정을 넘기는 게임) 올린다', () => {
+    expect(listedToday(game({ tournament_id: 'a', start_ms: at('2027-01-13T11:00:00Z') }), NOW), '내일 20:00').toBe(false)
+    expect(listedToday(game({ tournament_id: 'b', event_date: '2027-01-13' }), NOW)).toBe(false)
+    // 밤 11시에 보는 새벽 1시 게임
+    const night = at('2027-01-12T14:00:00Z')
+    expect(listedToday(game({ tournament_id: 'c', start_ms: at('2027-01-12T16:00:00Z') }), night)).toBe(true)
+    expect(listedToday(game({ tournament_id: 'd', start_ms: at('2027-01-12T21:00:00Z') }), night), '내일 아침 6시').toBe(false)
   })
 })

@@ -9,7 +9,7 @@ describe('배포 확인 도구', () => {
     const checks = await verifyDeployment(s.url, s.anonKey)
     expect(checks.filter((c) => !c.ok)).toEqual([])
     expect(checks.map((c) => c.name)).toEqual([
-      '서버 시각', '전체 목록', '홍보물 목록', '테이블 직접 읽기 차단', '운영 함수 차단', '공개 채널 구독', '운영 채널 차단', '손님 업로드 차단', '계정 발급 함수',
+      '서버 시각', '전체 목록', '홍보물 목록', '덧붙은 기능', '테이블 직접 읽기 차단', '운영 함수 차단', '공개 채널 구독', '운영 채널 차단', '손님 업로드 차단', '계정 발급 함수',
     ])
   })
 

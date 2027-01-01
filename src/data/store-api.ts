@@ -31,6 +31,10 @@ export interface TournamentRow {
   guarantee: number | null
   prize_unit: string
   payouts: unknown
+  /** 매주 반복할 요일 (0=일 … 6=토). 비어 있으면 반복하지 않는다 */
+  repeat_days: number[]
+  /** 반복으로 만들어진 게임이면 원본 게임의 id */
+  repeat_source_id: string | null
   archived_at: string | null
   created_at: string
 }
@@ -41,6 +45,8 @@ export interface StructureRow {
   description: string
   is_default: boolean
   is_template: boolean
+  /** 다른 매장이 가져갈 수 있게 공유 */
+  is_shared: boolean
   auto_advance: boolean
   allow_manual: boolean
   after_last: 'hold' | 'repeat' | 'finish'
@@ -56,6 +62,18 @@ export interface LevelRow {
   note: string
   is_enabled: boolean
   video_id: string | null
+}
+
+/** 다른 매장이 공유해 둔 스트럭쳐 */
+export interface SharedStructure {
+  id: string
+  name: string
+  description: string
+  store_name: string
+  levels: number
+  breaks: number
+  total_sec: number
+  rows: { kind: 'level' | 'break'; sb: number; bb: number; ante: number; sec: number }[]
 }
 
 export interface StructureSummary extends StructureRow {

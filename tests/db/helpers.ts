@@ -29,7 +29,7 @@ export interface Actor {
   rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>
 }
 
-function actor(role: 'anon' | 'authenticated', userId: string | null): Actor {
+function actor(role: 'anon' | 'authenticated', userId: string | null, headers?: Record<string, string>): Actor {
   const q: Actor['q'] = async (text, params = []) => {
     const client = await db().connect()
     try {
@@ -39,6 +39,7 @@ function actor(role: 'anon' | 'authenticated', userId: string | null): Actor {
         'request.jwt.claims',
         JSON.stringify(userId ? { sub: userId, role } : { role }),
       ])
+      if (headers) await client.query('select set_config($1, $2, true)', ['request.headers', JSON.stringify(headers)])
       const res = await client.query(text, params)
       await client.query('commit')
       return res.rows
@@ -63,7 +64,8 @@ function actor(role: 'anon' | 'authenticated', userId: string | null): Actor {
   }
 }
 
-export const guest = (): Actor => actor('anon', null)
+/** headers 를 주면 PostgREST 가 넘겨 주는 요청 헤더처럼 넣는다 (요청한 쪽별 횟수 제한 시험용) */
+export const guest = (headers?: Record<string, string>): Actor => actor('anon', null, headers)
 export const as = (userId: string): Actor => actor('authenticated', userId)
 
 export interface TestStore {

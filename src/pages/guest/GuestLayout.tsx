@@ -21,6 +21,7 @@ export default function GuestLayout() {
   // 관리자가 정한 서비스 이름. 로고와 같은 이름이면 로고만 보이고, 다르게 정했으면 로고 옆에 함께 적는다
   const name = settings.site_name?.trim() || BRAND_NAME
   const custom = name.toUpperCase() !== BRAND_NAME
+  const notice = settings.notice?.trim()
   useEffect(() => {
     document.title = custom ? `${name} · ${BRAND_NAME}` : `${BRAND_NAME} · 홀덤 매장과 오늘의 게임`
   }, [name, custom])
@@ -44,6 +45,9 @@ export default function GuestLayout() {
         <CheckerStrip className="opacity-80" />
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5">
+        {notice && (
+          <div className="mb-4 rounded-xl border-2 border-gold-500/40 bg-gold-400/10 px-4 py-2.5 text-sm [overflow-wrap:anywhere] whitespace-pre-line text-gold-300" role="note" data-testid="site-notice">{notice}</div>
+        )}
         <Outlet />
       </main>
       <footer className="mt-8">
@@ -54,6 +58,10 @@ export default function GuestLayout() {
           <p>
             게임의 남은 시간은 서버 시각 기준으로 계산됩니다 · 이벤트 내용은 각 매장이 올린 것입니다 ·{' '}
             <Link to="/store/login" className="underline decoration-ink-500 underline-offset-2 hover:text-ink-200">매장 관리자 로그인</Link>
+          </p>
+          <p className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+            <Link to="/apply" className="underline decoration-ink-500 underline-offset-2 hover:text-ink-200">매장 등록 신청</Link>
+            <Link to="/terms" className="underline decoration-ink-500 underline-offset-2 hover:text-ink-200">이용 안내</Link>
           </p>
         </div>
       </footer>

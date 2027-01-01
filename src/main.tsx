@@ -11,11 +11,15 @@ import '@fontsource/orbitron/latin-700.css'
 import '@fontsource/playfair-display/latin-700.css'
 import './index.css'
 import App from './App'
+import { startErrorReporting } from './lib/error-report'
 import { startTheme } from './lib/theme'
 import { startWindowPresence } from './lib/windows'
 
 // 다크·라이트 모드 적용 (고른 적이 없으면 기기 설정)
 startTheme()
+
+// 화면에서 난 오류를 관리자가 볼 수 있게 남긴다
+startErrorReporting()
 
 // 클락 창으로 열린 창이면, 연 쪽 화면이 알아볼 수 있게 자기 이름과 자리를 알린다
 startWindowPresence()

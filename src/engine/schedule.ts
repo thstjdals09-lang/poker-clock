@@ -36,6 +36,21 @@ export function gameDay(g: ScheduleGame, nowMs: number): string | null | undefin
   return day < today ? undefined : day
 }
 
+/** 자정을 넘겨 시작하는 게임을 위해: 이 시간 안에 시작하면 내일 날짜여도 "오늘의 게임"에 넣는다 */
+const SOON_MS = 6 * 3600_000
+
+/**
+ * 첫 화면·매장 화면의 "오늘의 게임"에 올릴 게임인지.
+ * 진행 중이거나 끝난 게임, 오늘(또는 그 전) 날짜의 게임, 6시간 안에 시작하는 게임, 날짜를 정하지 않은 게임.
+ * 그 뒤 날짜의 게임은 일정표에 나온다 (매주 반복하는 게임이 7일치씩 쌓여 목록을 덮지 않게).
+ */
+export function listedToday(g: Pick<ScheduleGame, 'start_ms' | 'event_date' | 'status'>, nowMs: number): boolean {
+  if (g.status !== 'scheduled') return true
+  const today = kstDate(nowMs)
+  if (g.start_ms !== null) return kstDate(g.start_ms) <= today || g.start_ms <= nowMs + SOON_MS
+  return g.event_date === null || g.event_date <= today
+}
+
 export interface DayGroup<T> {
   /** "2027-01-12" 또는 날짜 미정이면 null */
   date: string | null

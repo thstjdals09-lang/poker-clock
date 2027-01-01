@@ -330,7 +330,8 @@ function CountPad({ clock }: { clock: ClockData }) {
           <li key={r.field} className="flex items-center gap-2" data-testid={`count-${r.field}`}>
             <span className="w-14 flex-none text-sm font-semibold text-ink-100">{r.label}</span>
             <button type="button" className={step} disabled={busy || !r.canDown} onClick={() => void count(r.field, -1)} aria-label={`${r.label} 하나 줄이기`}>−</button>
-            <span className="w-14 flex-none text-center font-num text-2xl font-bold tabular-nums text-white" data-testid={`count-${r.field}-value`}>{r.value}</span>
+            {/* 값이 바뀌면 숫자가 한 번 톡 튄다 (눌린 것이 반영됐다는 표시) */}
+            <span key={r.value} className="oh-pop w-14 flex-none text-center font-num text-2xl font-bold tabular-nums text-white" data-testid={`count-${r.field}-value`}>{r.value}</span>
             <Button variant="primary" className="h-10 flex-none px-4" disabled={busy || !r.canUp} onClick={() => void count(r.field, 1)} aria-label={`${r.label} 하나 늘리기`}>+1</Button>
             {r.hint && <span className="min-w-0 truncate text-xs text-ink-300">{r.hint}</span>}
           </li>

@@ -4,7 +4,9 @@ import { useMyStore } from '../../auth/AuthProvider'
 import { ClockRow } from '../../components/ClockRow'
 import { QuickControls } from '../../components/ClockControls'
 import { Button, Card, EmptyState, ErrorNote, Loading, PageHeader } from '../../components/ui'
-import { useStatuses } from '../../data/hooks'
+import { useQuery, useStatuses } from '../../data/hooks'
+import { rpc } from '../../lib/api'
+import { staff } from '../../lib/supabase'
 import type { ClockData } from '../../data/types'
 import { useStoreData } from './StoreLayout'
 
@@ -26,6 +28,38 @@ function Section({ title, clocks, empty }: { title: string; clocks: ClockData[];
           ))}
         </ul>
       )}
+    </Card>
+  )
+}
+
+/** 최근 7일 동안 손님이 우리 매장 화면과 게임 화면을 연 횟수 */
+function UsageCard() {
+  const q = useQuery('my-usage', () => rpc<{ day: string; store: number; clock: number }[]>(staff(), 'my_usage'))
+  const days = q.data ?? []
+  if (days.length === 0) return null
+  const max = Math.max(1, ...days.map((d) => d.store + d.clock))
+  const total = days.reduce((n, d) => n + d.store + d.clock, 0)
+  return (
+    <Card className="mt-4 p-4" data-testid="usage-card">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-bold text-white">최근 7일 손님 조회</h2>
+        <p className="font-num text-sm text-ink-200"><b className="text-lg text-white" data-testid="usage-total">{total}</b> 회</p>
+      </div>
+      <ol className="mt-3 grid grid-cols-7 items-end gap-2" aria-label="날짜별 조회 수">
+        {days.map((d) => {
+          const n = d.store + d.clock
+          return (
+            <li key={d.day} className="flex flex-col items-center gap-1" title={`${d.day} · 매장 화면 ${d.store}회 · 게임 화면 ${d.clock}회`}>
+              <span className="font-num text-xs font-semibold text-ink-100">{n}</span>
+              <span className="flex h-14 w-full items-end rounded-sm bg-ink-800" aria-hidden="true">
+                <span className="w-full rounded-sm bg-gold-400" style={{ height: `${Math.round((n / max) * 100)}%` }} />
+              </span>
+              <span className="font-num text-[11px] text-ink-300">{Number(d.day.slice(5, 7))}/{Number(d.day.slice(8))}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-2 text-xs text-ink-400">손님이 우리 매장 화면과 게임 화면을 연 횟수입니다. 누가 열었는지는 남기지 않습니다.</p>
     </Card>
   )
 }
@@ -69,6 +103,7 @@ export default function Dashboard() {
           <Section title="시작 전" clocks={scheduled} empty="시작을 기다리는 게임이 없습니다" />
         </div>
       )}
+      <UsageCard />
     </div>
   )
 }

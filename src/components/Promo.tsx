@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { endingLabel, isHttpUrl, periodLabel, seoulDate } from '../data/promos'
 import type { Promo, StoreBrief } from '../data/types'
+import { rpc, userError } from '../lib/api'
 import { serverNow } from '../lib/server-time'
-import { assetUrl } from '../lib/supabase'
+import { assetUrl, guest } from '../lib/supabase'
 import { CatMark } from './Brand'
-import { Modal, cx } from './ui'
+import { Button, Modal, Select, Textarea, cx, useAction, useFeedback } from './ui'
 
 export type PromoLike = Pick<Promo, 'title' | 'body' | 'image_path' | 'link_url' | 'starts_on' | 'ends_on'>
 
@@ -72,8 +73,43 @@ export function PromoPoster({ promo, storeName, onOpen, className }: {
 }
 
 /** 홍보물 크게 보기 */
-export function PromoViewer({ promo, store, onClose }: {
-  promo: PromoLike
+const REPORT_REASONS: [string, string][] = [
+  ['spam', '광고성 도배'], ['illegal', '불법 행위 안내'], ['wrong', '사실과 다른 내용'], ['adult', '선정적이거나 불쾌한 내용'], ['other', '그 밖의 문제'],
+]
+
+/** 손님이 문제가 있는 홍보물을 관리자에게 알린다 */
+function ReportForm({ promoId, onDone }: { promoId: string; onDone(): void }) {
+  const feedback = useFeedback()
+  const [reason, setReason] = useState('spam')
+  const [detail, setDetail] = useState('')
+  const [run, busy] = useAction()
+  const send = () => run(async () => {
+    const res = await rpc<{ ok: boolean; error?: string }>(guest(), 'report_promo', { p_promo_id: promoId, p_reason: reason, p_detail: detail })
+    if (!res.ok) {
+      throw userError(res.error === 'not_found' ? '이미 내려간 홍보물입니다.'
+        : res.error === 'busy' ? '오늘은 신고를 더 받을 수 없습니다. 내일 다시 시도해 주세요.' : '신고를 접수하지 못했습니다.')
+    }
+    onDone()
+    feedback.info('신고가 접수되었습니다. 관리자가 확인합니다.')
+  })
+  return (
+    <div className="space-y-2 rounded-xl border-2 border-ink-700 p-3" data-testid="promo-report-form">
+      <Select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="신고하는 이유" name="report_reason">
+        {REPORT_REASONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </Select>
+      <Textarea value={detail} maxLength={300} rows={2} onChange={(e) => setDetail(e.target.value)} placeholder="자세한 내용 (선택)" aria-label="자세한 내용" name="report_detail" />
+      <div className="flex gap-2">
+        <Button size="sm" variant="primary" busy={busy} onClick={() => void send()} data-testid="promo-report-send">신고 보내기</Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>취소</Button>
+      </div>
+    </div>
+  )
+}
+
+export function PromoViewer({ promo, store, onClose, reportable }: {
+  promo: PromoLike & { id?: string }
+  /** 손님 화면에서만 켠다: 아래에 "신고"가 나온다 */
+  reportable?: boolean
   /** 주면 매장 이름과 “매장 정보 보기”가 함께 나온다 (전체 목록에서 열었을 때) */
   store?: Pick<StoreBrief, 'name' | 'slug'> | null
   onClose(): void
@@ -84,6 +120,7 @@ export function PromoViewer({ promo, store, onClose }: {
   const period = periodLabel(promo)
   const ending = endingLabel(promo, today())
   const link = isHttpUrl(promo.link_url) ? promo.link_url : null
+  const [reporting, setReporting] = useState(false)
   return (
     <Modal
       title={promo.title}
@@ -114,6 +151,11 @@ export function PromoViewer({ promo, store, onClose }: {
           {promo.body.trim() !== ''
             ? <p className="text-sm leading-relaxed break-words whitespace-pre-line text-ink-100">{promo.body}</p>
             : !image && !period && !store && <p className="text-sm text-ink-400">자세한 내용은 매장에 문의해 주세요.</p>}
+          {reportable && promo.id && (
+            reporting
+              ? <ReportForm promoId={promo.id} onDone={() => setReporting(false)} />
+              : <button type="button" className="text-xs text-ink-400 underline underline-offset-2 hover:text-ink-200" onClick={() => setReporting(true)} data-testid="promo-report">문제가 있는 내용인가요? 신고</button>
+          )}
         </div>
       </div>
     </Modal>

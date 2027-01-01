@@ -143,6 +143,8 @@ export default function Tournaments() {
                     <Link to={`/store/tournaments/${t.id}`} className="truncate text-base font-bold text-white hover:text-gold-300">{t.name}</Link>
                     {tab === 'open' && <StatusBadge status={statusOf(t)} />}
                     {!t.is_public && <Badge>비공개</Badge>}
+                    {t.repeat_days?.length > 0 && <Badge tone="violet">매주 {t.repeat_days.map((d) => '일월화수목금토'[d]).join('·')}</Badge>}
+                    {t.repeat_source_id && <Badge tone="violet">반복</Badge>}
                   </div>
                   <p className="mt-0.5 text-xs text-ink-300">
                     {when(t)}

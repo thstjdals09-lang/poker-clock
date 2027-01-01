@@ -1,17 +1,20 @@
 // 손님: 매장 한 곳. 매장 안내 정보, 지금 열린 게임, 이벤트·홍보물.
 import { FavoriteButton } from '../../components/Favorite'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { PromoPoster, PromoViewer, linkButton } from '../../components/Promo'
 import { LiveNote } from '../../components/status'
 import { SectionTitle } from '../../components/Brand'
 import { Button, EmptyState, ErrorNote, Loading } from '../../components/ui'
-import { useClockFeed } from '../../data/hooks'
+import { useClockFeed, useStatuses } from '../../data/hooks'
+import { listedToday } from '../../engine/schedule'
 import { cleanLinks, mapLinks, seoulDate, telHref } from '../../data/promos'
 import { storeSource } from '../../data/sources'
 import type { PublicStore } from '../../data/types'
 import { serverNow } from '../../lib/server-time'
+import { accentColor } from '../../lib/accent'
+import { trackView } from '../../lib/track'
 import { StoreLogo } from './Lobby'
 
 function InfoRow({ label, children, testid }: { label: string; children: ReactNode; testid?: string }) {
@@ -76,6 +79,11 @@ export default function StorePage() {
   const { slug = '' } = useParams()
   const feed = useClockFeed(`store:${slug}`, () => storeSource(slug.toLowerCase()))
   const [viewing, setViewing] = useState<string | null>(null)
+  const statuses = useStatuses(feed.clocks)
+  const trackId = feed.extra?.store?.id
+  useEffect(() => {
+    if (trackId) trackView('store', trackId)
+  }, [trackId])
 
   if (feed.status === 'loading') return <Loading label="매장 정보를 불러오는 중" />
   if (feed.status === 'error') return <ErrorNote message={feed.error ?? '불러오지 못했습니다.'} onRetry={() => void feed.refresh()} />
@@ -95,11 +103,14 @@ export default function StorePage() {
   const today = seoulDate(serverNow())
   const promos = (feed.extra?.promos ?? []).filter((p) => !p.ends_on || p.ends_on >= today)
   const viewingPromo = viewing ? promos.find((p) => p.id === viewing) : undefined
+  // 내일 이후의 게임은 일정표에만 (매주 반복하는 게임이 7일치씩 쌓여 목록을 덮지 않게)
+  const todays = feed.clocks.filter((c) => listedToday({ start_ms: c.start_ms, event_date: c.event_date, status: statuses.get(c.id) ?? 'scheduled' }, serverNow()))
+  const later = new Set(feed.clocks.filter((c) => !todays.includes(c)).map((c) => c.tournament_id)).size
 
   return (
     <div>
       <Link to="/" className="text-sm font-semibold text-ink-300 underline-offset-4 hover:text-white hover:underline">‹ 전체 매장</Link>
-      <header className="mt-3 mb-6 flex flex-wrap items-start gap-4">
+      <header className="mt-3 mb-6 flex flex-wrap items-start gap-4 border-b-[6px] pb-4" style={{ borderColor: accentColor(store.accent) }} data-testid="store-accent" data-accent={store.accent ?? ''}>
         <StoreLogo store={store} className="size-16 text-2xl sm:size-20" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-3">
@@ -116,12 +127,12 @@ export default function StorePage() {
 
         <div className="min-w-0 space-y-8">
           <section aria-labelledby="store-games" data-testid="store-games">
-            <SectionTitle id="store-games" count={feed.clocks.length} className="mb-4">오늘의 게임</SectionTitle>
-            {feed.clocks.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-ink-600 px-4 py-8 text-center text-sm text-ink-400">지금 열린 게임이 없습니다. 게임이 시작되면 이곳에 표시됩니다.</p>
+            <SectionTitle id="store-games" count={todays.length} className="mb-4">오늘의 게임</SectionTitle>
+            {todays.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-ink-600 px-4 py-8 text-center text-sm text-ink-400">{later > 0 ? '오늘 열리는 게임이 없습니다.' : '지금 열린 게임이 없습니다. 게임이 시작되면 이곳에 표시됩니다.'}</p>
             ) : (
               <ul className="divide-y divide-ink-700 overflow-hidden oh-card">
-                {feed.clocks.map((c) => (
+                {todays.map((c) => (
                   <li key={c.id}>
                     <Link to={`/c/${c.id}`} className="block hover:bg-ink-800" aria-label={`${c.name} ${c.label} 진행 상황 보기`}>
                       <ClockRow clock={c} />
@@ -129,6 +140,11 @@ export default function StorePage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {later > 0 && (
+              <Link to={`/schedule?store=${store.id}`} className="mt-3 inline-block text-sm font-semibold text-gold-300 hover:underline" data-testid="store-later">
+                이후 일정의 게임 {later}개 · 일정표에서 보기 ›
+              </Link>
             )}
           </section>
 
@@ -147,7 +163,7 @@ export default function StorePage() {
         </div>
       </div>
 
-      {viewingPromo && <PromoViewer promo={viewingPromo} onClose={() => setViewing(null)} />}
+      {viewingPromo && <PromoViewer promo={viewingPromo} onClose={() => setViewing(null)} reportable />}
     </div>
   )
 }

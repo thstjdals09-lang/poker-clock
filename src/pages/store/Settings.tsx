@@ -1,12 +1,13 @@
 // 매장 정보 및 계정 설정.
 import { useEffect, useRef, useState } from 'react'
 import { useAuth, useMyStore } from '../../auth/AuthProvider'
-import { Button, Card, Field, Input, PageHeader, Textarea, Toggle, useAction, useFeedback } from '../../components/ui'
+import { Button, Card, Field, Input, PageHeader, Textarea, Toggle, cx, useAction, useFeedback } from '../../components/ui'
 import { useQuery } from '../../data/hooks'
 import { LINK_LABEL_MAX, LINK_LIMIT, cleanLinks, isHttpUrl, normalizeUrl } from '../../data/promos'
 import type { StoreLink } from '../../data/types'
 import { removeImage, uploadImage } from '../../data/store-api'
 import { rpc, unwrap, userError } from '../../lib/api'
+import { ACCENTS } from '../../lib/accent'
 import { env } from '../../lib/env'
 import { PASSWORD_MIN_LENGTH, loginEmail } from '../../lib/login-id'
 import { assetUrl, passwordMatches, staff } from '../../lib/supabase'
@@ -56,7 +57,7 @@ function StoreInfo() {
   const fileRef = useRef<HTMLInputElement>(null)
   const initial = () => ({
     name: store.name, description: store.description, address: store.address, phone: store.phone ?? '', hours: store.hours ?? '',
-    links: cleanLinks(store.links), is_listed: store.is_listed, logo_path: store.logo_path,
+    links: cleanLinks(store.links), is_listed: store.is_listed, logo_path: store.logo_path, accent: store.accent ?? '',
   })
   const [form, setForm] = useState(initial)
   const [run, busy] = useAction()
@@ -94,7 +95,7 @@ function StoreInfo() {
     const before = store.logo_path
     unwrap(await staff().from('stores').update({
       name, description: form.description.trim(), address: form.address.trim(), phone: form.phone.trim(), hours: form.hours.trim(), links,
-      is_listed: form.is_listed, logo_path: form.logo_path,
+      is_listed: form.is_listed, logo_path: form.logo_path, accent: form.accent,
     }).eq('id', store.id).select('id'))
     await auth.reload()
     if (before && before !== form.logo_path) void removeImage(before)
@@ -131,6 +132,25 @@ function StoreInfo() {
             {logoUrl && <Button variant="ghost" disabled={busy} onClick={() => setForm({ ...form, logo_path: null })}>빼기</Button>}
           </div>
         </Field>
+      </div>
+      <div data-testid="accent-field">
+        <span className="mb-1.5 block text-sm font-medium text-ink-200">매장 색</span>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="매장 색">
+          {ACCENTS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={form.accent === a.id}
+              onClick={() => setForm({ ...form, accent: a.id })}
+              className={cx('flex items-center gap-2 rounded-full border-2 py-1 pr-3 pl-1 text-sm font-bold', form.accent === a.id ? 'border-[color:var(--line)] bg-ink-800 text-white' : 'border-[color:var(--line-soft)] text-ink-200 hover:bg-ink-800')}
+            >
+              <span className="size-6 rounded-full border-2 border-[color:var(--line)]" style={{ background: a.color }} aria-hidden="true" />
+              {a.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-ink-400">손님 화면에서 우리 매장 칸과 매장 화면 위쪽에 이 색 띠가 보입니다.</p>
       </div>
       <Toggle
         checked={form.is_listed}

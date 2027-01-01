@@ -97,8 +97,8 @@ describe('디자인 관리', () => {
     const page = op.page
     await page.getByRole('navigation', { name: '매장 메뉴' }).getByRole('link', { name: '디자인 관리' }).click()
     await page.getByTestId('design-new').click()
-    // 템플릿 5종이 모두 미리보기와 함께 나온다
-    for (const id of ['classic', 'broadcast', 'minimal', 'casino', 'custom']) await page.getByTestId(`template-${id}`).waitFor()
+    // 템플릿이 모두 미리보기와 함께 나온다
+    for (const id of ['hunter', 'classic', 'broadcast', 'minimal', 'casino', 'neon', 'paper', 'custom']) await page.getByTestId(`template-${id}`).waitFor()
     await shot(page, 'design-templates')
     await page.getByTestId('template-casino').click()
     await page.waitForURL(/#\/store\/designs\/new\?template=casino$/)

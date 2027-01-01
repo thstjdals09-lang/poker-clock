@@ -37,7 +37,14 @@ async function findOperator(deps: AdminDeps, userId: string) {
   return data && data.role === 'store_operator' ? data : null
 }
 
-async function createAccount(deps: AdminDeps, storeId: string, loginId: string, password: string, displayName: string): Promise<AdminResult> {
+/** 최고 관리자 계정만 대상으로 한다 */
+async function findAdmin(deps: AdminDeps, userId: string) {
+  const { data } = await deps.service.from('users').select('id, role, login_id').eq('id', userId).maybeSingle()
+  return data && data.role === 'super_admin' ? data : null
+}
+
+/** storeId 가 null 이면 최고 관리자 계정, 있으면 그 매장의 운영자 계정 */
+async function createAccount(deps: AdminDeps, storeId: string | null, loginId: string, password: string, displayName: string): Promise<AdminResult> {
   const { data: taken } = await deps.service.from('users').select('id').eq('login_id', loginId).maybeSingle()
   if (taken) return fail(409, 'login_id_taken', '이미 사용 중인 아이디입니다.')
 
@@ -51,7 +58,7 @@ async function createAccount(deps: AdminDeps, storeId: string, loginId: string, 
   }
   const userId = created.data.user.id
   const { error } = await deps.service.from('users').insert({
-    id: userId, login_id: loginId, role: 'store_operator', store_id: storeId, display_name: displayName.slice(0, 40),
+    id: userId, login_id: loginId, role: storeId === null ? 'super_admin' : 'store_operator', store_id: storeId, display_name: displayName.slice(0, 40),
   })
   if (error) {
     await deps.service.auth.admin.deleteUser(userId)   // 반쪽 계정을 남기지 않는다
@@ -155,6 +162,47 @@ export async function handleAdminUsers(input: unknown, deps: AdminDeps): Promise
     }
     const { error } = await deps.service.from('stores').delete().eq('id', storeId)
     if (error) return fail(400, 'db_error', error.message)
+    return done()
+  }
+
+  // ── 최고 관리자 계정 ──
+  if (action === 'list_admins') {
+    const { data, error } = await deps.service.from('users')
+      .select('id, login_id, display_name, is_active, created_at').eq('role', 'super_admin').order('created_at')
+    if (error) return fail(400, 'db_error', error.message)
+    return done({ admins: data ?? [], me: me.user.id })
+  }
+
+  if (action === 'create_admin') {
+    const loginId = normalizeLoginId(str(body.login_id))
+    const password = str(body.password)
+    const invalid = checkAccount(loginId, password)
+    if (invalid) return invalid
+    return createAccount(deps, null, loginId, password, str(body.display_name))
+  }
+
+  if (action === 'reset_admin_password') {
+    const password = str(body.password)
+    if (password.length < PASSWORD_MIN_LENGTH || password.length > 72) {
+      return fail(400, 'invalid_password', `비밀번호는 ${PASSWORD_MIN_LENGTH}자 이상 72자 이하여야 합니다.`)
+    }
+    const target = await findAdmin(deps, str(body.user_id))
+    if (!target) return fail(404, 'not_found', '계정을 찾을 수 없습니다.')
+    const { error } = await deps.service.auth.admin.updateUserById(target.id, { password })
+    if (error) return fail(400, 'auth_error', error.message)
+    return done()
+  }
+
+  if (action === 'delete_admin') {
+    const target = await findAdmin(deps, str(body.user_id))
+    if (!target) return fail(404, 'not_found', '계정을 찾을 수 없습니다.')
+    // 자기 계정은 지울 수 없다: 요청한 관리자는 항상 남으므로 관리자가 한 명도 없게 되는 일이 없다
+    if (target.id === me.user.id) return fail(400, 'self', '지금 로그인한 계정은 지울 수 없습니다.')
+    // 먼저 DB 에서 대상을 비활성으로 돌린다. 두 관리자가 같은 순간에 서로를 지우면 늦은 쪽은 여기서 막힌다
+    const retired = await deps.caller.rpc('admin_retire_admin', { p_user_id: target.id })
+    if (retired.error) return fail(403, 'forbidden', '지울 수 없습니다. 내 계정이 방금 지워졌거나 비활성이 되었습니다.')
+    const { error } = await deps.service.auth.admin.deleteUser(target.id)
+    if (error) return fail(400, 'auth_error', error.message)
     return done()
   }
 

@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { deriveClock, publicStatus, type ClockState, type ClockView, type PublicStatus } from '../engine/clock'
+import { deriveRegistration, type RegView } from '../engine/registration'
 import { messageOf } from '../lib/api'
 import { listenTopic } from '../lib/realtime-hub'
 import { subscribeTick, tickNow } from '../lib/server-time'
@@ -58,6 +59,14 @@ export function useClockView(clock: ClockState): ClockView {
   const key = useSyncExternalStore(subscribeTick, () => viewKey(deriveClock(clock, tickNow())))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => deriveClock(clock, tickNow()), [clock, key])
+}
+
+/** 레지 마감까지 남은 시간. 토너먼트에 마감 레벨을 정하지 않았거나 스트럭쳐에 그 레벨이 없으면 null */
+export function useRegistration(clock: ClockData, view: ClockView): RegView | null {
+  return useMemo(
+    () => deriveRegistration(clock.timeline, view, { level: clock.reg_close_level ?? null, afterBreak: clock.reg_close_after_break === true }),
+    [clock.timeline, clock.reg_close_level, clock.reg_close_after_break, view],
+  )
 }
 
 /** 각 클락의 지금 상태. 상태가 바뀔 때만 다시 그린다 (시간이 흘러 브레이크에 들어가는 경우 포함). */

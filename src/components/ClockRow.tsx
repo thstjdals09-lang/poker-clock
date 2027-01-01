@@ -1,7 +1,7 @@
 // 목록의 한 줄: 게임 이름 · 상태 · 레벨 · 블라인드 · 남은 시간 · 다음 레벨 · 다음 브레이크.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { useClockView } from '../data/hooks'
+import { useClockView, useRegistration } from '../data/hooks'
 import type { ClockData } from '../data/types'
 import { formatChips, formatClock, publicStatus, type LevelSegment } from '../engine/clock'
 import { StatusBadge } from './status'
@@ -31,6 +31,9 @@ export function ClockRow({ clock, showStore = false, trailing, leading, to }: Cl
   const v = useClockView(clock)
   const status = publicStatus(v)
   const level = v.isBreak ? v.resumeLevel : v.level
+  const reg = useRegistration(clock, v)
+  // 손님이 지금 가도 참가할 수 있는지 알 수 있게 목록에서도 보여 준다
+  const regText = !reg ? '' : reg.closed ? '레지 마감' : `레지 마감까지 ${formatClock(reg.remainingMs)}`
 
   let main: string
   let time: string
@@ -39,6 +42,7 @@ export function ClockRow({ clock, showStore = false, trailing, leading, to }: Cl
     main = level ? `LEVEL ${level.n} · ${blindsLabel(level)}` : '스트럭쳐 없음'
     time = v.startsInMs !== null && v.startsInMs > 0 && clock.auto_start ? formatClock(v.startsInMs) : '—'
     sub = clock.start_ms !== null ? `${startLabel(clock.start_ms)} 시작${clock.auto_start ? ' (자동)' : ''}` : '시작 시간 미정'
+    if (reg) sub += ` · 레지 ${reg.point.replace(' 종료', '')} 까지`
   } else if (status === 'finished') {
     main = '게임 종료'
     time = '—'
@@ -46,14 +50,15 @@ export function ClockRow({ clock, showStore = false, trailing, leading, to }: Cl
   } else if (v.isBreak) {
     main = 'BREAK'
     time = formatClock(v.remainingMs)
-    sub = v.resumeLevel ? `다음 LEVEL ${v.resumeLevel.n} · ${blindsLabel(v.resumeLevel)}` : ''
+    sub = [v.resumeLevel ? `다음 LEVEL ${v.resumeLevel.n} · ${blindsLabel(v.resumeLevel)}` : '', regText].filter(Boolean).join(' · ')
   } else {
     main = level ? `LEVEL ${level.n} · ${blindsLabel(level)}` : ''
     time = formatClock(v.remainingMs)
     const parts: string[] = []
     if (v.nextLevel) parts.push(`다음 ${blindsLabel(v.nextLevel)}`)
     if (v.nextBreak) parts.push(`브레이크까지 ${formatClock(v.nextBreak.inMs)}`)
-    sub = v.waiting ? '다음 레벨 대기 중' : v.ended ? '마지막 레벨 종료' : parts.join(' · ')
+    if (regText) parts.unshift(regText)
+    sub = v.waiting ? ['다음 레벨 대기 중', regText].filter(Boolean).join(' · ') : v.ended ? '마지막 레벨 종료' : parts.join(' · ')
   }
 
   const body = (

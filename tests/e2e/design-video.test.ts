@@ -78,7 +78,7 @@ beforeAll(async () => {
   const admin = await adminClient()
   store = await makeStore(admin, 'look')
   rival = await makeStore(admin, 'rival')
-  const made = await rpc(store.c, 'create_tournament', { p: { name: 'DESIGN EVENT', clock_label: 'TABLE A', entries: 64, starting_chips: 30000 } })
+  const made = await rpc(store.c, 'create_tournament', { p: { name: 'DESIGN EVENT', clock_label: 'TABLE A', entries: 64, starting_chips: 30000, reg_close_level: 3 } })
   tournamentId = made.tournament_id
   clockId = made.clock_id
 

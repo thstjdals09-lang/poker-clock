@@ -429,7 +429,7 @@ end $$;
 
 -- ── 토너먼트 만들기: 토너먼트 + 첫 클락 ─────────────────────────────────
 -- p: {name, description, logo_path, event_date, start_at, auto_start, entries, starting_chips,
---     structure_id, design_id, design_config, break_video, is_public, clock_label}
+--     structure_id, design_id, design_config, break_video, is_public, reg_close_level, reg_close_after_break, clock_label}
 create function public.create_tournament(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -443,7 +443,7 @@ begin
   end if;
   insert into public.tournaments (
     store_id, name, description, logo_path, event_date, start_at, auto_start, entries, starting_chips,
-    structure_id, design_id, design_config, break_video, is_public
+    structure_id, design_id, design_config, break_video, is_public, reg_close_level, reg_close_after_break
   ) values (
     v_store,
     p ->> 'name',
@@ -458,7 +458,9 @@ begin
     nullif(p ->> 'design_id', '')::uuid,
     case when jsonb_typeof(p -> 'design_config') = 'object' then p -> 'design_config' end,
     case when jsonb_typeof(p -> 'break_video') = 'object' then p -> 'break_video' else '{"mode":"none"}'::jsonb end,
-    coalesce((p ->> 'is_public')::boolean, true)
+    coalesce((p ->> 'is_public')::boolean, true),
+    nullif(p ->> 'reg_close_level', '')::int,
+    coalesce((p ->> 'reg_close_after_break')::boolean, false)
   ) returning id into v_id;
 
   v_clock := app.clock_insert(v_store, v_id, coalesce(p ->> 'clock_label', ''), v_structure);
@@ -500,11 +502,11 @@ declare
 begin
   insert into public.tournaments (
     store_id, name, description, logo_path, event_date, start_at, auto_start, entries, starting_chips,
-    structure_id, design_id, design_config, break_video, is_public
+    structure_id, design_id, design_config, break_video, is_public, reg_close_level, reg_close_after_break
   )
   select v_store, p_name, t.description, t.logo_path, p_event_date, p_start_at,
          (t.auto_start and p_start_at is not null), t.entries, t.starting_chips,
-         t.structure_id, t.design_id, t.design_config, t.break_video, t.is_public
+         t.structure_id, t.design_id, t.design_config, t.break_video, t.is_public, t.reg_close_level, t.reg_close_after_break
   from public.tournaments t where t.id = p_id and t.store_id = v_store
   returning id into v_new;
   if v_new is null then

@@ -2,10 +2,11 @@
 // 남은 시간은 서버가 준 상태와 서버 시각으로 매번 계산한다 (useClockView).
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { alertSnapshot, detectAlert, type AlertSnapshot, type ClockAlert } from '../data/alerts'
-import { useClockView, useServerSecond } from '../data/hooks'
+import { useClockView, useRegistration, useServerSecond } from '../data/hooks'
 import type { ClockData } from '../data/types'
 import { FONTS, contrastOn, isRowLayout, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
 import { formatChips, formatClock, type ClockView, type LevelSegment } from '../engine/clock'
+import type { RegView } from '../engine/registration'
 import { playAlertSound } from '../lib/alert-sound'
 import { assetUrl } from '../lib/supabase'
 import './clock-face.css'
@@ -26,20 +27,20 @@ export interface ClockFaceProps {
 const ALERT_SHOW_MS = 6000
 
 /** 방금 일어난 변화(다음 레벨·마지막 레벨·브레이크 시작/종료)를 잠깐 돌려준다 */
-function useClockAlert(clockId: string, v: ClockView, enabled: boolean): (ClockAlert & { id: number }) | null {
+function useClockAlert(clockId: string, v: ClockView, reg: RegView | null, enabled: boolean): (ClockAlert & { id: number }) | null {
   const seen = useRef<{ clockId: string; snap: AlertSnapshot; at: number } | null>(null)
   const [shown, setShown] = useState<(ClockAlert & { id: number }) | null>(null)
   useEffect(() => {
     const now = performance.now()
     const before = seen.current && seen.current.clockId === clockId ? seen.current : null
-    const snap = alertSnapshot(v)
+    const snap = alertSnapshot(v, reg)
     seen.current = { clockId, snap, at: now }
     if (!enabled) return
     const found = detectAlert(before?.snap ?? null, snap, before ? now - before.at : 0)
     if (!found) return
     setShown({ ...found, id: now })
     playAlertSound(found.kind)
-  }, [clockId, v, enabled])
+  }, [clockId, v, reg, enabled])
   useEffect(() => {
     if (!shown) return
     const timer = setTimeout(() => setShown(null), ALERT_SHOW_MS)
@@ -62,7 +63,7 @@ function useFit(ref: RefObject<HTMLDivElement | null>, key: string) {
     const fit = () => {
       el.style.setProperty('--k', '1')
       // 가로: 한 줄 글자가 자기 칸보다 길면 그 글자만 줄인다 (긴 게임 이름, 큰 블라인드 숫자)
-      el.querySelectorAll<HTMLElement>('.face-title, .face-level, .face-note, .face-cell b').forEach((text) => {
+      el.querySelectorAll<HTMLElement>('.face-title, .face-level, .face-note, .face-cell b, .face-cell span, .face-reg').forEach((text) => {
         text.style.setProperty('--s', '1')
         const need = text.scrollWidth
         const have = text.clientWidth
@@ -207,8 +208,14 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   const v = useClockView(clock)
   const s = describe(clock, v, d)
   const showMedia = Boolean(media) && s.isBreak && s.state !== 'finished'
-  const alert = useClockAlert(clock.id, v, alerts && d.showAlerts)
-  const alertColor = !alert ? d.accentColor : alert.kind === 'last_level' ? d.warnColor : alert.kind === 'level' ? d.accentColor : d.breakColor
+  const reg = useRegistration(clock, v)
+  const alert = useClockAlert(clock.id, v, reg, alerts && d.showAlerts)
+  const alertColor = !alert ? d.accentColor
+    : alert.kind === 'last_level' || alert.kind === 'reg_close' ? d.warnColor : alert.kind === 'level' ? d.accentColor : d.breakColor
+  // 레지 마감: 마감 전에는 "어느 시점에 마감되는지"와 남은 시간, 마감 뒤에는 "레지 / 마감"
+  const regCell = !reg || !d.showReg || s.state === 'finished' ? null
+    : reg.closed ? { cap: '레지', value: '마감', closed: true }
+    : { cap: `레지 마감 · ${reg.point}`, value: formatClock(reg.remainingMs), closed: false }
 
   const timerFont = FONTS[d.timerFont]
   const blindsFont = FONTS[d.blindsFont]
@@ -259,13 +266,15 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   const bgImage = assetUrl('images', d.bgImage)
   const logo = d.showLogo ? assetUrl('images', clock.logo_path) ?? assetUrl('images', clock.store.logo_path) : null
   const next = v.nextLevel
-  // 아랫줄: 다음 레벨 · 다음 브레이크까지 · 참가 인원 · 시작 칩
-  const foot: { cap: string; value: string }[] = []
+  // 아랫줄: 다음 레벨 · 다음 브레이크까지 · 레지 마감까지 · 참가 인원 · 시작 칩
+  const foot: { cap: string; value: string; id?: string; off?: boolean }[] = []
   if (s.state !== 'finished') {
     if (d.showNext && !s.isBreak) {
       foot.push({ cap: 'NEXT LEVEL', value: next ? `${blindsText(next)}${next.ante > 0 ? ` (${formatChips(next.ante)})` : ''}` : '—' })
     }
     if (d.showNextBreak && !s.isBreak) foot.push({ cap: 'NEXT BREAK', value: v.nextBreak ? formatClock(v.nextBreak.inMs) : '—' })
+    // 작은 칸(멀티뷰)은 아랫줄이 없어 블라인드 아래 한 줄로 따로 보여 준다
+    if (regCell && !compact) foot.push({ cap: regCell.cap, value: regCell.value, id: 'reg', off: regCell.closed })
     if (d.showInfo && clock.entries !== null) foot.push({ cap: 'ENTRIES', value: formatChips(clock.entries) })
     if (d.showInfo && clock.starting_chips !== null) foot.push({ cap: 'STARTING CHIPS', value: formatChips(clock.starting_chips) })
   }
@@ -288,6 +297,7 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
     d.layout, d.titleScale, d.levelScale, d.timerScale, d.blindsScale, d.infoScale, d.logoScale, d.borderWidth, d.titleFont, d.timerFont, d.blindsFont,
     d.showProgress, d.showAnte, compact, showMedia, s.state, s.isBreak, s.heading, s.headingNote, 'digits' in s.timer ? s.timer.digits.length : s.timer.word,
     s.blindsCap, blinds, s.blindsLevel?.ante ?? 0, s.note, foot.map((x) => x.cap + x.value.length).join(), clock.name, clock.label, logo,
+    regCell ? regCell.cap + regCell.value.length : '',
   ].join('|'))
 
   return (
@@ -334,6 +344,12 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
                   <b>{blinds}{s.blindsLevel.ante > 0 ? ` (${formatChips(s.blindsLevel.ante)})` : ''}</b>
                 </div>
               )}
+              {regCell && (
+                <div className="face-cell" data-testid="face-reg" data-closed={regCell.closed ? '1' : '0'}>
+                  <span>{regCell.cap}</span>
+                  <b>{regCell.value}</b>
+                </div>
+              )}
             </div>
           </>
         ) : (
@@ -360,6 +376,12 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
                 {!isRowLayout(d.layout) && s.note && <div className="face-note">{s.note}</div>}
               </div>
             )}
+            {/* 작은 칸(멀티뷰)에는 아랫줄이 없어서 레지 마감을 한 줄로 보여 준다 */}
+            {compact && regCell && (
+              <div className="face-reg" data-testid="face-reg" data-closed={regCell.closed ? '1' : '0'}>
+                {regCell.closed ? '레지 마감' : <>레지 마감까지 <b>{regCell.value}</b></>}
+              </div>
+            )}
           </div>
         )}
 
@@ -373,7 +395,7 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
         {!showMedia && foot.length > 0 && (
           <div className="face-foot">
             {foot.map((item) => (
-              <div className="face-cell" key={item.cap}>
+              <div className="face-cell" key={item.id ?? item.cap} data-testid={item.id === 'reg' ? 'face-reg' : undefined} data-closed={item.id === 'reg' ? (item.off ? '1' : '0') : undefined}>
                 <span>{item.cap}</span>
                 <b>{item.value}</b>
               </div>

@@ -644,6 +644,28 @@ describe('멀티 클락', () => {
     // 원본은 그대로 진행 중
     expect((await sql(`select status from public.tournament_clocks where id = $1`, [clock_id]))[0].status).toBe('running')
   })
+
+  it('레지 마감 설정: 만들 때 넣고, 고치면 화면이 다시 읽고, 손님 화면에도 전달되고, 복제하면 따라간다', async () => {
+    const { tournament_id, clock_id } = await makeTournament(s, { name: 'REG', reg_close_level: 8, reg_close_after_break: true })
+    expect(await s.user.rpc<Clock>('store_clock', { p_clock_id: clock_id })).toMatchObject({ reg_close_level: 8, reg_close_after_break: true })
+    const [pub] = await guest().rpc<Clock[]>('public_clocks', { p_ids: [clock_id] })
+    expect(pub).toMatchObject({ reg_close_level: 8, reg_close_after_break: true })
+
+    const before = await s.user.rpc<Clock>('store_clock', { p_clock_id: clock_id })
+    await s.user.q(`update public.tournaments set reg_close_level = 6, reg_close_after_break = false where id = $1`, [tournament_id])
+    const after = await s.user.rpc<Clock>('store_clock', { p_clock_id: clock_id })
+    expect(after).toMatchObject({ reg_close_level: 6, reg_close_after_break: false, meta_rev: before.meta_rev + 1, version: before.version })
+
+    const copy = await s.user.rpc<{ tournament_id: string }>('duplicate_tournament', { p_id: tournament_id, p_name: 'REG 내일', p_event_date: null, p_start_at: null })
+    expect(await s.user.q(`select reg_close_level, reg_close_after_break from public.tournaments where id = $1`, [copy.tournament_id]))
+      .toEqual([{ reg_close_level: 6, reg_close_after_break: false }])
+
+    // 정하지 않은 게임은 비어 있고, 범위를 벗어난 값은 받지 않는다
+    const plain = await makeTournament(s, { name: 'NO REG' })
+    expect(await s.user.rpc<Clock>('store_clock', { p_clock_id: plain.clock_id })).toMatchObject({ reg_close_level: null, reg_close_after_break: false })
+    await expect(s.user.q(`update public.tournaments set reg_close_level = 0 where id = $1`, [tournament_id])).rejects.toThrow()
+    await expect(s.user.q(`update public.tournaments set reg_close_level = 201 where id = $1`, [tournament_id])).rejects.toThrow()
+  })
 })
 
 describe('스트럭쳐 저장', () => {

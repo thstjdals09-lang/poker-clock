@@ -20,6 +20,8 @@ export interface TournamentRow {
   design_config: unknown
   break_video: unknown
   is_public: boolean
+  reg_close_level: number | null
+  reg_close_after_break: boolean
   archived_at: string | null
   created_at: string
 }

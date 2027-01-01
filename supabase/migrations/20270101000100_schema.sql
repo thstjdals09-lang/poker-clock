@@ -136,6 +136,10 @@ create table public.tournaments (
   design_config jsonb check (design_config is null or (jsonb_typeof(design_config) = 'object' and pg_column_size(design_config) < 16000)),
   break_video jsonb not null default '{"mode":"none"}' check (jsonb_typeof(break_video) = 'object' and pg_column_size(break_video) < 8000),
   is_public boolean not null default true,
+  -- 레지(참가 등록) 마감: 이 번호의 레벨이 끝날 때. null 이면 표시하지 않는다.
+  reg_close_level int check (reg_close_level is null or reg_close_level between 1 and 200),
+  -- 그 레벨 바로 뒤가 브레이크이면 브레이크가 끝날 때까지 받는다
+  reg_close_after_break boolean not null default false,
   archived_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

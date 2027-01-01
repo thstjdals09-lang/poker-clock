@@ -29,11 +29,13 @@ interface Form {
   break_video: BreakVideoSetting
   is_public: boolean
   logo_path: string | null
+  reg_close_level: string
+  reg_close_after_break: boolean
 }
 
 const EMPTY: Form = {
   name: '', description: '', date: '', time: '', auto_start: false, entries: '', starting_chips: '', structure_id: '', design_id: '',
-  break_video: sanitizeBreakVideo(null), is_public: true, logo_path: null,
+  break_video: sanitizeBreakVideo(null), is_public: true, logo_path: null, reg_close_level: '', reg_close_after_break: false,
 }
 
 function toForm(t: TournamentRow): Form {
@@ -51,6 +53,8 @@ function toForm(t: TournamentRow): Form {
     break_video: sanitizeBreakVideo(t.break_video),
     is_public: t.is_public,
     logo_path: t.logo_path,
+    reg_close_level: t.reg_close_level === null ? '' : String(t.reg_close_level),
+    reg_close_after_break: t.reg_close_after_break,
   }
 }
 
@@ -255,7 +259,9 @@ export default function TournamentEdit() {
   const entries = optionalInt(form.entries, 100000)
   const chips = optionalInt(form.starting_chips, 100000000000)
   const startAt = combineDateTime(form.date, form.time)
-  const valid = form.name.trim() !== '' && entries !== undefined && chips !== undefined
+  const regLevel = optionalInt(form.reg_close_level, 200)
+  const regValid = regLevel !== undefined && regLevel !== 0
+  const valid = form.name.trim() !== '' && entries !== undefined && chips !== undefined && regValid
   const dirty = isNew || (loaded !== undefined && loaded !== null && JSON.stringify(toForm(loaded)) !== JSON.stringify(form))
   const clocks = isNew ? [] : feed.clocks.filter((c) => c.tournament_id === tournamentId)
   const selected = structures.data?.find((s) => s.id === form.structure_id)
@@ -266,6 +272,9 @@ export default function TournamentEdit() {
     ? { ...form.break_video, ids: form.break_video.ids.filter((id) => videos.data!.some((v) => v.id === id)) }
     : form.break_video
   const videoMissing = breakVideo.mode !== 'none' && breakVideo.ids.length === 0
+  // 이 게임의 클락 어디에도 그 레벨이 없으면 알려 준다 (클락에는 스트럭쳐 사본이 들어 있다)
+  const regMissing = typeof regLevel === 'number' && regLevel > 0 && clocks.length > 0
+    && !clocks.some((c) => c.timeline.some((seg) => seg.k === 'L' && seg.n === regLevel))
 
   const pickLogo = async (file: File | undefined) => {
     if (!file) return
@@ -292,6 +301,8 @@ export default function TournamentEdit() {
       design_id: form.design_id || null,
       break_video: breakVideo,
       is_public: form.is_public,
+      reg_close_level: regLevel ?? null,
+      reg_close_after_break: form.reg_close_after_break && regLevel !== null,
     }
     if (isNew) {
       const res = await rpc<{ tournament_id: string; clock_id: string }>(staff(), 'create_tournament', { p: values })
@@ -416,6 +427,23 @@ export default function TournamentEdit() {
           <Field label="시작 칩 (선택)" error={chips === undefined ? '0 이상의 숫자로 입력해 주세요.' : null}>
             <Input type="number" inputMode="numeric" min={0} value={form.starting_chips} onChange={(e) => set({ starting_chips: e.target.value })} />
           </Field>
+          <Field
+            label="레지 마감 레벨 (선택)"
+            error={!regValid ? '1 이상의 레벨 번호로 입력해 주세요.' : null}
+            hint={regMissing
+              ? `지금 스트럭쳐에는 LEVEL ${regLevel} 이 없어 클락에 표시되지 않습니다.`
+              : '이 레벨이 끝날 때 레지가 마감됩니다. 클락과 목록에 마감까지 남은 시간이 나옵니다. 비워 두면 표시하지 않습니다.'}
+          >
+            <Input type="number" inputMode="numeric" min={1} max={200} placeholder="예: 8" name="reg_close_level" value={form.reg_close_level} onChange={(e) => set({ reg_close_level: e.target.value })} />
+          </Field>
+          <div className="self-end pb-1">
+            <Toggle
+              checked={form.reg_close_after_break}
+              onChange={(v) => set({ reg_close_after_break: v })}
+              label="바로 뒤 브레이크가 끝날 때까지 받기"
+              hint="마감 레벨 다음이 브레이크이면 브레이크 종료 시점에 마감합니다."
+            />
+          </div>
           <Field label="게임 설명 (선택)" className="sm:col-span-2">
             <Textarea value={form.description} maxLength={1000} onChange={(e) => set({ description: e.target.value })} />
           </Field>

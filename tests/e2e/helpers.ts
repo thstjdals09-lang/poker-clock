@@ -63,11 +63,11 @@ const FACE_CHECK = `(() => {
       // 서로 겹치면 안 되는 덩어리들
       parts: [...pick('.face-head'), ...pick('.face-main > .face-block'), ...pick('.face-foot'), ...pick('.face-strip'), ...pick('.face-media')],
       // 자기 상자 밖으로 나가면 안 되는 글자들
-      texts: [...pick('.face-title'), ...pick('.face-level'), ...pick('.face-timer'), ...pick('.face-blinds'), ...pick('.face-ante'), ...pick('.face-cell b'), ...pick('.face-brand')],
+      texts: [...pick('.face-title'), ...pick('.face-level'), ...pick('.face-timer'), ...pick('.face-blinds'), ...pick('.face-ante'), ...pick('.face-cell b'), ...pick('.face-cell span'), ...pick('.face-reg'), ...pick('.face-brand')],
       timer: pick('.face-timer')[0] ?? null,
       // 글자가 잘려(…) 보이면 안 된다: 게임 이름·레벨·블라인드·아랫줄 값
       // (타이머는 숫자마다 고정 폭 칸을 써서 이 방법으로는 잴 수 없다. 칸 밖으로 나가는지는 texts 에서 본다)
-      clipped: [...face.querySelectorAll('.face-title, .face-level, .face-blinds, .face-ante, .face-cell b')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className + ': ' + el.textContent),
+      clipped: [...face.querySelectorAll('.face-title, .face-level, .face-blinds, .face-ante, .face-cell b, .face-cell span, .face-reg')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className + ': ' + el.textContent),
       inner: (() => { const el = face.querySelector('.face-in'); return { need: el.scrollHeight, have: el.clientHeight, needW: el.scrollWidth, haveW: el.clientWidth } })(),
     }
   })

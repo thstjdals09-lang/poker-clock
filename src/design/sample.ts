@@ -58,6 +58,8 @@ export function sampleClock(store: StoreBrief, scene: SceneId, name = 'MAIN EVEN
     event_date: null,
     entries: 64,
     starting_chips: 30000,
+    reg_close_level: 3,
+    reg_close_after_break: false,
     is_public: true,
     sort_order: 0,
     created_ms: now,

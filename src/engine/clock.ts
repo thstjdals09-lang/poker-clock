@@ -128,6 +128,8 @@ export interface ClockView {
   /** 지금 줄어드는 시간 (브레이크 중이면 브레이크의 남은 시간) */
   remainingMs: number
   durationMs: number
+  /** 지금 단계 자체의 남은 시간. 즉석 브레이크 중에는 멈춰 있는 레벨의 남은 시간이다 */
+  segRemainingMs: number
   /** 0~1 */
   progress: number
   /** 블라인드를 표시할 레벨. 스트럭쳐의 브레이크 중이면 null */
@@ -172,6 +174,7 @@ export function deriveClock(c: ClockState, nowMs: number): ClockView {
       adhocBreak: false,
       remainingMs: first ? first.d * 1000 : 0,
       durationMs: first ? first.d * 1000 : 0,
+      segRemainingMs: first ? first.d * 1000 : 0,
       progress: 0,
       level: firstLevel,
       resumeLevel: null,
@@ -222,6 +225,7 @@ export function deriveClock(c: ClockState, nowMs: number): ClockView {
     adhocBreak,
     remainingMs,
     durationMs,
+    segRemainingMs: segRemaining,
     progress: durationMs > 0 ? Math.min(1, Math.max(0, 1 - remainingMs / durationMs)) : 0,
     level,
     resumeLevel: adhocBreak ? level : segment.k === 'B' ? nextLevel : null,

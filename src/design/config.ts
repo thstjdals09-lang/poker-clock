@@ -115,6 +115,8 @@ export interface DesignConfig {
   showAnte: boolean
   showNext: boolean
   showNextBreak: boolean
+  /** 레지 마감까지 남은 시간 (게임에 레지 마감 레벨을 정했을 때) */
+  showReg: boolean
   showInfo: boolean
   showProgress: boolean
   showWallClock: boolean
@@ -158,6 +160,7 @@ const BASE: DesignConfig = {
   showAnte: true,
   showNext: true,
   showNextBreak: true,
+  showReg: true,
   showInfo: true,
   showProgress: true,
   showWallClock: false,
@@ -296,6 +299,7 @@ export function sanitizeDesign(raw: unknown): DesignConfig {
     showAnte: bool(r.showAnte, d.showAnte),
     showNext: bool(r.showNext, d.showNext),
     showNextBreak: bool(r.showNextBreak, d.showNextBreak),
+    showReg: bool(r.showReg, d.showReg),
     showInfo: bool(r.showInfo, d.showInfo),
     showProgress: bool(r.showProgress, d.showProgress),
     showWallClock: bool(r.showWallClock, d.showWallClock),

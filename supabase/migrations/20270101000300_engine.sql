@@ -330,6 +330,8 @@ language sql stable security definer set search_path = '' as $$
       'event_date', t.event_date,
       'entries', t.entries,
       'starting_chips', t.starting_chips,
+      'reg_close_level', t.reg_close_level,
+      'reg_close_after_break', t.reg_close_after_break,
       'is_public', t.is_public,
       'sort_order', c.sort_order,
       'created_ms', app.ms(c.created_at),

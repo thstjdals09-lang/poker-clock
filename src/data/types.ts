@@ -66,6 +66,10 @@ export interface ClockData extends ClockState, ClockStateRow {
   event_date: string | null
   entries: number | null
   starting_chips: number | null
+  /** 레지 마감: 이 번호의 레벨이 끝날 때. null 이면 표시하지 않는다 */
+  reg_close_level: number | null
+  /** 그 레벨 바로 뒤가 브레이크이면 브레이크가 끝날 때까지 받는다 */
+  reg_close_after_break: boolean
   is_public: boolean
   sort_order: number
   created_ms: number

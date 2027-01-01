@@ -215,7 +215,7 @@ describe('운영자용 멀티 클락', () => {
     await page.mouse.move(420, 410)
     const button = page.getByRole('button', { name: '전체 화면', exact: true })
     await button.waitFor()
-    const shown = () => button.evaluate((el: any) => getComputedStyle(el.parentElement).opacity)
+    const shown = () => button.evaluate((el: any) => el.ownerDocument.defaultView.getComputedStyle(el.parentElement).opacity)
     await expect.poll(shown, { timeout: 3000 }).toBe('1')
     expect(await cursor()).not.toBe('none')
     await expect.poll(cursor, { timeout: 6000, message: '가만히 두면 커서가 숨는다' }).toBe('none')

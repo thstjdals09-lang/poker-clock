@@ -35,7 +35,6 @@ const MENU: { to: string; label: string; end?: boolean }[] = [
   { to: '/store/multi', label: '멀티 클락' },
   { to: '/store/structures', label: '스트럭쳐 관리' },
   { to: '/store/designs', label: '디자인 관리' },
-  { to: '/store/videos', label: '브레이크 영상 관리' },
   { to: '/store/promos', label: '홍보물 관리' },
   { to: '/store/poster', label: 'QR 포스터' },
   { to: '/store/settings', label: '매장·계정 설정' },

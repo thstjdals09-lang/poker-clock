@@ -3,15 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMyStore } from '../../auth/AuthProvider'
 import { Badge, Button, Card, ErrorNote, Field, Input, Loading, PageHeader, Select, Textarea, Toggle, cx, useAction, useFeedback } from '../../components/ui'
-import { BREAK_VIDEO_MAX, BREAK_VIDEO_MODES, BREAK_VIDEO_MODE_LABEL, sanitizeBreakVideo, type BreakVideoMode } from '../../data/break-video'
 import { applyStructure } from '../../data/commands'
 import { useQuery } from '../../data/hooks'
 import { payoutPreset, placeLabel, sanitizePayouts } from '../../engine/prize'
 import {
-  combineDateTime, formatDuration, loadDesigns, loadStructures, loadTournament, loadVideos, removeImage, splitDateTime, uploadImage,
-  type DesignRow, type TournamentRow, type VideoRow,
+  combineDateTime, formatDuration, loadDesigns, loadStructures, loadTournament, removeImage, splitDateTime, uploadImage,
+  type DesignRow, type TournamentRow,
 } from '../../data/store-api'
-import type { BreakVideoSetting } from '../../data/types'
 import { rpc, unwrap, userError } from '../../lib/api'
 import { assetUrl, staff } from '../../lib/supabase'
 import { useStoreData } from './StoreLayout'
@@ -27,7 +25,6 @@ interface Form {
   starting_chips: string
   structure_id: string
   design_id: string
-  break_video: BreakVideoSetting
   is_public: boolean
   logo_path: string | null
   reg_close_level: string
@@ -47,7 +44,7 @@ const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
 
 const EMPTY: Form = {
   name: '', description: '', date: '', time: '', auto_start: false, entries: '', starting_chips: '', structure_id: '', design_id: '',
-  break_video: sanitizeBreakVideo(null), is_public: true, logo_path: null, reg_close_level: '', reg_close_after_break: false,
+  is_public: true, logo_path: null, reg_close_level: '', reg_close_after_break: false,
   buy_in: '', prize_unit: '', guarantee: '', addon_chips: '', addon_price: '', payouts: [], repeat_days: [],
 }
 
@@ -65,7 +62,6 @@ function toForm(t: TournamentRow): Form {
     starting_chips: t.starting_chips === null ? '' : String(t.starting_chips),
     structure_id: t.structure_id ?? '',
     design_id: t.design_id ?? '',
-    break_video: sanitizeBreakVideo(t.break_video),
     is_public: t.is_public,
     logo_path: t.logo_path,
     reg_close_level: t.reg_close_level === null ? '' : String(t.reg_close_level),
@@ -159,92 +155,6 @@ function ClockList({ tournamentId, designs }: { tournamentId: string; designs: D
   )
 }
 
-/** 브레이크 동안 틀 영상 고르기 */
-function BreakVideoFields({ value, videos, onChange }: { value: BreakVideoSetting; videos: VideoRow[]; onChange(next: BreakVideoSetting): void }) {
-  const byId = new Map(videos.map((v) => [v.id, v]))
-  // 지운 영상은 목록에서 빼고 보여 준다 (저장하면 설정에서도 빠진다)
-  const chosen = value.ids.filter((id) => byId.has(id))
-  const rest = videos.filter((v) => !chosen.includes(v.id))
-  const many = value.mode === 'sequence' || value.mode === 'random'
-  const setIds = (ids: string[]) => onChange({ ...value, ids })
-  const move = (index: number, delta: number) => {
-    const next = [...chosen]
-    const [item] = next.splice(index, 1)
-    next.splice(index + delta, 0, item)
-    setIds(next)
-  }
-  const setMode = (mode: BreakVideoMode) => {
-    // 한 영상만: 고른 것 중 첫 영상만 남긴다
-    onChange({ ...value, mode, ids: mode === 'single' ? chosen.slice(0, 1) : chosen })
-  }
-
-  return (
-    <div className="space-y-4">
-      <Field label="브레이크 영상" hint="스트럭쳐에서 브레이크마다 영상을 따로 지정했다면 그 영상이 먼저 나옵니다.">
-        <Select value={value.mode} onChange={(e) => setMode(e.target.value as BreakVideoMode)} name="break_video_mode">
-          {BREAK_VIDEO_MODES.map((m) => <option key={m} value={m}>{BREAK_VIDEO_MODE_LABEL[m]}</option>)}
-        </Select>
-      </Field>
-
-      {value.mode !== 'none' && videos.length === 0 && (
-        <p className="rounded-xl border-2 border-ink-600 bg-ink-900 px-4 py-3 text-sm text-ink-200">
-          등록한 영상이 없습니다. <Link to="/store/videos" className="font-semibold text-gold-300 hover:underline">브레이크 영상 관리</Link>에서 먼저 영상을 등록해 주세요.
-        </p>
-      )}
-
-      {value.mode === 'single' && videos.length > 0 && (
-        <Field label="틀 영상">
-          <Select value={chosen[0] ?? ''} onChange={(e) => setIds(e.target.value ? [e.target.value] : [])} name="break_video_single">
-            <option value="">영상을 골라 주세요</option>
-            {videos.map((v) => <option key={v.id} value={v.id}>{v.title}{v.is_enabled ? '' : ' (사용 안 함)'}</option>)}
-          </Select>
-        </Field>
-      )}
-
-      {many && videos.length > 0 && (
-        <div>
-          <span className="mb-1.5 block text-sm font-medium text-ink-200">
-            틀 영상 {value.mode === 'sequence' ? '(위에서부터 브레이크마다 하나씩, 끝나면 처음부터)' : '(이 중에서 브레이크마다 하나)'}
-          </span>
-          {chosen.length === 0 && <p className="mb-2 text-sm text-ink-400">아래에서 영상을 추가해 주세요.</p>}
-          <ol className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700 empty:hidden">
-            {chosen.map((id, index) => {
-              const v = byId.get(id)!
-              return (
-                <li key={id} className="flex items-center gap-2 px-3 py-2" data-testid="break-video-chosen">
-                  <span className="w-5 flex-none text-center font-num text-sm text-ink-400">{index + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-white">{v.title}{!v.is_enabled && <span className="ml-2 text-xs text-amber-300">사용 안 함 (나오지 않음)</span>}</span>
-                  {value.mode === 'sequence' && (
-                    <>
-                      <button type="button" aria-label="위로" disabled={index === 0} onClick={() => move(index, -1)} className="rounded px-1.5 text-ink-300 hover:bg-ink-700 disabled:opacity-25">↑</button>
-                      <button type="button" aria-label="아래로" disabled={index === chosen.length - 1} onClick={() => move(index, 1)} className="rounded px-1.5 text-ink-300 hover:bg-ink-700 disabled:opacity-25">↓</button>
-                    </>
-                  )}
-                  <button type="button" onClick={() => setIds(chosen.filter((x) => x !== id))} className="rounded-lg border-2 border-ink-600 px-2 py-1 text-xs whitespace-nowrap text-ink-200 hover:bg-ink-700">빼기</button>
-                </li>
-              )
-            })}
-          </ol>
-          {rest.length > 0 && chosen.length < BREAK_VIDEO_MAX && (
-            <Select value="" onChange={(e) => { if (e.target.value) setIds([...chosen, e.target.value]) }} className="mt-2" name="break_video_add" aria-label="영상 추가">
-              <option value="">+ 영상 추가</option>
-              {rest.map((v) => <option key={v.id} value={v.id}>{v.title}{v.is_enabled ? '' : ' (사용 안 함)'}</option>)}
-            </Select>
-          )}
-        </div>
-      )}
-
-      {value.mode !== 'none' && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Toggle checked={value.autoplay} onChange={(v) => onChange({ ...value, autoplay: v })} label="브레이크가 시작되면 자동 재생" hint="끄면 화면의 “브레이크 영상” 버튼을 눌러야 나옵니다." />
-          <Toggle checked={value.loop} onChange={(v) => onChange({ ...value, loop: v })} label="끝나면 다시 재생" hint="끄면 영상이 끝난 뒤 클락 화면으로 돌아갑니다." />
-          <Toggle checked={value.sound} onChange={(v) => onChange({ ...value, sound: v })} label="소리 켜고 시작" hint="브라우저가 막으면 소리 없이 시작하고 “소리 켜기” 버튼이 나옵니다." />
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function TournamentEdit() {
   const { tournamentId = 'new' } = useParams()
   const isNew = tournamentId === 'new'
@@ -255,7 +165,6 @@ export default function TournamentEdit() {
   const q = useQuery(isNew ? null : `tournament:${tournamentId}`, () => loadTournament(tournamentId))
   const structures = useQuery('structures', loadStructures, { client: staff(), topic: `ops:${store.id}`, tables: ['structures'] })
   const designs = useQuery('designs', loadDesigns, { client: staff(), topic: `ops:${store.id}`, tables: ['designs'] })
-  const videos = useQuery('videos', loadVideos, { client: staff(), topic: `ops:${store.id}`, tables: ['videos'] })
   const [form, setForm] = useState<Form>(EMPTY)
   const [copying, setCopying] = useState(false)
   const [run, busy] = useAction()
@@ -303,11 +212,6 @@ export default function TournamentEdit() {
   const selected = structures.data?.find((s) => s.id === form.structure_id)
   const hasOwnDesign = !isNew && loaded!.design_config !== null && typeof loaded!.design_config === 'object'
   const storeDesign = designs.data?.find((d) => d.id === store.default_design_id)
-  // 지운 영상은 저장할 때 설정에서 뺀다 (영상 목록을 아직 못 읽었으면 그대로 둔다)
-  const breakVideo: BreakVideoSetting = videos.data
-    ? { ...form.break_video, ids: form.break_video.ids.filter((id) => videos.data!.some((v) => v.id === id)) }
-    : form.break_video
-  const videoMissing = breakVideo.mode !== 'none' && breakVideo.ids.length === 0
   // 이 게임의 클락 어디에도 그 레벨이 없으면 알려 준다 (클락에는 스트럭쳐 사본이 들어 있다)
   const regMissing = typeof regLevel === 'number' && regLevel > 0 && clocks.length > 0
     && !clocks.some((c) => c.timeline.some((seg) => seg.k === 'L' && seg.n === regLevel))
@@ -342,7 +246,6 @@ export default function TournamentEdit() {
       payouts: payoutValues,
       structure_id: form.structure_id || null,
       design_id: form.design_id || null,
-      break_video: breakVideo,
       is_public: form.is_public,
       reg_close_level: regLevel ?? null,
       reg_close_after_break: form.reg_close_after_break && regLevel !== null,
@@ -504,10 +407,6 @@ export default function TournamentEdit() {
               ))}
             </div>
           </Field>
-          <div className="sm:col-span-2" data-testid="break-video-fields">
-            <BreakVideoFields value={form.break_video} videos={videos.data ?? []} onChange={(v) => set({ break_video: v })} />
-            {videoMissing && videos.data && videos.data.length > 0 && <p className="mt-2 text-sm text-amber-300">틀 영상을 고르지 않으면 브레이크에 영상이 나오지 않습니다.</p>}
-          </div>
           <Field
             label="엔트리 (선택)"
             error={entries === undefined ? '0 이상의 숫자로 입력해 주세요.' : entriesTooFew ? `이미 탈락 ${bustsNow}명을 입력했습니다. 그보다 적게 고칠 수 없습니다.` : null}

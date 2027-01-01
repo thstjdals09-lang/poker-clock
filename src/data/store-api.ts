@@ -61,7 +61,6 @@ export interface LevelRow {
   duration_sec: number
   note: string
   is_enabled: boolean
-  video_id: string | null
 }
 
 /** 다른 매장이 공유해 둔 스트럭쳐 */
@@ -111,7 +110,7 @@ export async function loadStructure(id: string): Promise<{ structure: StructureR
   if (!structure) return null
   const levels = unwrap(
     await client.from('structure_levels')
-      .select('kind, small_blind, big_blind, ante, duration_sec, note, is_enabled, video_id')
+      .select('kind, small_blind, big_blind, ante, duration_sec, note, is_enabled')
       .eq('structure_id', id).order('position'),
   ) as LevelRow[]
   return { structure, levels: levels.map((l) => ({ ...l, small_blind: Number(l.small_blind), big_blind: Number(l.big_blind), ante: Number(l.ante) })) }
@@ -188,16 +187,18 @@ export async function loadDesign(id: string): Promise<DesignRow | null> {
 const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
-/** 이미지를 매장 폴더에 올리고 저장 경로를 돌려준다 */
-export async function uploadImage(storeId: string, file: File, prefix: string): Promise<string> {
+/** 이미지를 폴더(매장 id, 관리자는 ADMIN_FOLDER)에 올리고 저장 경로를 돌려준다 */
+export async function uploadImage(folder: string, file: File, prefix: string): Promise<string> {
   const ext = IMAGE_TYPES[file.type]
   if (!ext) throw userError('PNG · JPG · WEBP · GIF 이미지만 올릴 수 있습니다.')
   if (file.size > IMAGE_MAX_BYTES) throw userError('이미지는 5MB 이하만 올릴 수 있습니다.')
-  const path = `${storeId}/${prefix}-${crypto.randomUUID().slice(0, 13)}.${ext}`
+  const path = `${folder}/${prefix}-${crypto.randomUUID().slice(0, 13)}.${ext}`
   const { error } = await staff().storage.from('images').upload(path, file, { contentType: file.type, upsert: false })
   if (error) {
     if (/row-level security|policy|403|unauthorized/i.test(error.message)) {
-      throw userError('저장 공간 한도를 넘었거나 올릴 권한이 없습니다. 매장·계정 설정에서 사용량을 확인해 주세요.')
+      throw userError(folder === ADMIN_FOLDER
+        ? '올릴 권한이 없거나 로그인이 만료됐습니다. 다시 로그인해 주세요.'
+        : '저장 공간 한도를 넘었거나 올릴 권한이 없습니다. 매장·계정 설정에서 사용량을 확인해 주세요.')
     }
     throw error
   }
@@ -265,19 +266,23 @@ export interface VideoRow {
   thumbnail_path: string | null
   size_bytes: number
   is_enabled: boolean
+  sort_order: number
   created_at: string
 }
 
+/** 관리자의 영상 폴더. 브레이크 영상은 최고 관리자만 등록하고, 모든 매장의 브레이크에 나온다. */
+export const ADMIN_FOLDER = 'admin'
+
+/** 최고 관리자만 읽을 수 있다 (매장과 손님은 클락 화면이 받는 목록으로만 본다) */
 export async function loadVideos(): Promise<VideoRow[]> {
-  return unwrap(await staff().from('videos')
-    .select('id, title, description, source, youtube_id, storage_path, thumbnail_path, size_bytes, is_enabled, created_at')
-    .order('created_at')) as VideoRow[]
+  return unwrap(await staff().from('break_videos')
+    .select('id, title, description, source, youtube_id, storage_path, thumbnail_path, size_bytes, is_enabled, sort_order, created_at')
+    .order('sort_order').order('created_at').order('id')) as VideoRow[]
 }
 
 export interface StorageUsage {
   used_bytes: number
   quota_bytes: number
-  allow_video_upload: boolean
 }
 
 export const loadStorageUsage = () => rpc<StorageUsage | null>(staff(), 'my_storage_usage')
@@ -287,23 +292,21 @@ const VIDEO_TYPES: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 
 export const VIDEO_MAX_BYTES = 50 * 1024 * 1024
 
 /** 올리기 전에 알 수 있는 문제. 없으면 null. */
-export function videoFileProblem(file: { type: string; size: number }, usage: StorageUsage | null): string | null {
-  if (usage && !usage.allow_video_upload) return '지금은 영상 파일 올리기가 꺼져 있습니다. 유튜브 주소로 등록해 주세요.'
+export function videoFileProblem(file: { type: string; size: number }): string | null {
   if (!VIDEO_TYPES[file.type]) return 'MP4 · WEBM 영상만 올릴 수 있습니다.'
   if (file.size > VIDEO_MAX_BYTES) return `영상은 ${VIDEO_MAX_BYTES / 1048576}MB 이하만 올릴 수 있습니다. 더 긴 영상은 유튜브에 올린 뒤 주소로 등록해 주세요.`
   if (file.size === 0) return '빈 파일입니다.'
-  if (usage && usage.used_bytes + file.size > usage.quota_bytes) return '저장 공간이 모자랍니다. 쓰지 않는 영상을 지우거나 유튜브 주소로 등록해 주세요.'
   return null
 }
 
-/** 영상을 매장 폴더에 올리고 저장 경로를 돌려준다. 진행률(0~1)을 알려 준다. */
-export async function uploadVideo(storeId: string, file: File, onProgress: (ratio: number) => void): Promise<string> {
+/** 영상을 관리자 폴더에 올리고 저장 경로를 돌려준다. 진행률(0~1)을 알려 준다. 최고 관리자만 올릴 수 있다. */
+export async function uploadVideo(folder: string, file: File, onProgress: (ratio: number) => void): Promise<string> {
   const ext = VIDEO_TYPES[file.type]
   if (!ext) throw userError('MP4 · WEBM 영상만 올릴 수 있습니다.')
   const { data } = await staff().auth.getSession()
   const token = data.session?.access_token
   if (!token) throw userError('로그인이 만료됐습니다. 다시 로그인해 주세요.')
-  const path = `${storeId}/video-${crypto.randomUUID().slice(0, 13)}.${ext}`
+  const path = `${folder}/video-${crypto.randomUUID().slice(0, 13)}.${ext}`
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${env.supabaseUrl}/storage/v1/object/videos/${path}`)
@@ -319,7 +322,7 @@ export async function uploadVideo(storeId: string, file: File, onProgress: (rati
       if (xhr.status === 413) return reject(userError(`영상은 ${VIDEO_MAX_BYTES / 1048576}MB 이하만 올릴 수 있습니다.`))
       if (xhr.status === 415) return reject(userError('MP4 · WEBM 영상만 올릴 수 있습니다.'))
       if (xhr.status === 401 || xhr.status === 403 || /row-level security|policy|unauthorized/i.test(xhr.responseText)) {
-        return reject(userError('저장 공간 한도를 넘었거나 영상 올리기가 꺼져 있습니다.'))
+        return reject(userError('올릴 권한이 없거나 로그인이 만료됐습니다. 다시 로그인해 주세요.'))
       }
       reject(new Error(`영상을 올리지 못했습니다 (${xhr.status}).`))
     }
@@ -330,9 +333,16 @@ export async function uploadVideo(storeId: string, file: File, onProgress: (rati
   return path
 }
 
-export async function removeVideoFile(path: string | null | undefined): Promise<void> {
-  if (!path) return
-  await staff().storage.from('videos').remove([path]).catch(() => {})
+/** 영상 파일을 지운다. 지웠으면(또는 지울 경로가 없으면) true */
+export async function removeVideoFile(path: string | null | undefined): Promise<boolean> {
+  if (!path) return true
+  try {
+    // 권한에 막혀 지우지 못해도 저장소는 오류 없이 빈 목록을 돌려주므로, 실제로 지워진 것이 있는지 본다
+    const { data, error } = await staff().storage.from('videos').remove([path])
+    return !error && (data?.length ?? 0) > 0
+  } catch {
+    return false
+  }
 }
 
 /** 영상 파일의 한 장면을 썸네일(JPEG)로 만든다. 만들지 못하면 null (썸네일 없이 등록한다). */

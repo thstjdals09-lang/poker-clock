@@ -10,7 +10,7 @@ const PUBLIC_FUNCTIONS = [
 ]
 const AUTHENTICATED_FUNCTIONS = [
   'add_clock', 'admin_applications', 'admin_clear_applications', 'admin_clear_errors', 'admin_clocks', 'admin_close_reports', 'admin_create_store', 'admin_errors', 'admin_reports',
-  'admin_retire_admin', 'admin_set_application', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
+  'admin_retire_admin', 'admin_set_application', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_sort_break_videos', 'admin_stores',
   'admin_update_store', 'admin_usage', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
   'group_command', 'import_structure', 'my_context', 'my_storage_usage', 'my_usage', 'repeat_materialize', 'rotate_display_key', 'save_structure',
   'shared_structures', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count', 'update_my_profile',
@@ -35,7 +35,7 @@ describe('테이블 권한', () => {
   })
 
   it('손님이 테이블을 직접 읽으면 거절된다', async () => {
-    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'promos', 'public_settings']) {
+    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'break_videos', 'promos', 'public_settings']) {
       await expect(guest().q(`select * from public.${table} limit 1`), table).rejects.toThrow(/permission denied/)
     }
   })
@@ -53,6 +53,7 @@ describe('테이블 권한', () => {
     expect(Object.fromEntries(rows.map((r) => [r.relname, r.privs]))).toEqual({
       // 신청·신고·통계·오류 기록은 테이블을 열지 않는다 (함수로만 드나든다)
       client_errors: '', promo_reports: '', rate_hits: '', rate_salt: '', store_applications: '', usage_daily: '',
+      break_videos: 'select,insert,update,delete',
       clock_events: 'select',
       clock_groups: 'select,insert,update,delete',
       designs: 'select,insert,update,delete',
@@ -66,7 +67,8 @@ describe('테이블 권한', () => {
       tournament_clocks: 'select,delete',
       tournaments: 'select,insert,update,delete',
       users: 'select',
-      videos: 'select,insert,update,delete',
+      // 예전 매장별 영상: 닫았다. 브레이크 영상은 최고 관리자만 관리한다 (break_videos, 행 규칙으로 관리자만)
+      videos: '',
     })
   })
 

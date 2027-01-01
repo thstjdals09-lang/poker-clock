@@ -13,7 +13,6 @@ describe('매장 격리', () => {
   let bClock: string
   let bStructure: string
   let bDesign: string
-  let bVideo: string
   let bGroup: string
   let bLayout: string
   let aTournament: string
@@ -28,8 +27,6 @@ describe('매장 격리', () => {
     ;[{ id: bStructure }] = await b.user.q<{ id: string }>(`select id from public.structures where is_default`)
     ;[{ id: bDesign }] = await b.user.q<{ id: string }>(
       `insert into public.designs (store_id, name, config) values ($1, 'B 디자인', '{"bgColor":"#123456"}') returning id`, [b.storeId])
-    ;[{ id: bVideo }] = await b.user.q<{ id: string }>(
-      `insert into public.videos (store_id, title, source, youtube_id) values ($1, 'B 영상', 'youtube', 'dQw4w9WgXcQ') returning id`, [b.storeId])
     ;[{ id: bGroup }] = await b.user.q<{ id: string }>(
       `insert into public.clock_groups (store_id, name) values ($1, 'B 묶음') returning id`, [b.storeId])
     ;[{ id: bLayout }] = await b.user.q<{ id: string }>(
@@ -37,7 +34,7 @@ describe('매장 격리', () => {
     await b.user.q(`update public.tournament_clocks set group_id = $1 where id = $2`, [bGroup, bClock])
   })
 
-  const TABLES = ['videos', 'designs', 'structures', 'structure_levels', 'tournaments', 'clock_groups',
+  const TABLES = ['designs', 'structures', 'structure_levels', 'tournaments', 'clock_groups',
     'tournament_clocks', 'clock_events', 'multi_layouts'] as const
 
   it('자기 매장 데이터는 보인다 (시험 자체가 유효한지 확인)', async () => {
@@ -59,7 +56,6 @@ describe('매장 격리', () => {
 
   it('다른 매장 id 로 행을 만들 수 없다', async () => {
     const attempts: [string, string, unknown[]][] = [
-      ['videos', `insert into public.videos (store_id, title, source, youtube_id) values ($1, 'x', 'youtube', 'dQw4w9WgXcQ')`, [b.storeId]],
       ['designs', `insert into public.designs (store_id, name) values ($1, 'x')`, [b.storeId]],
       ['structures', `insert into public.structures (store_id, name) values ($1, 'x')`, [b.storeId]],
       ['structure_levels', `insert into public.structure_levels (structure_id, store_id, position, duration_sec) values ($2, $1, 900, 60)`, [b.storeId, bStructure]],
@@ -77,19 +73,17 @@ describe('매장 격리', () => {
        (select name from public.tournaments where id = $1) as t,
        (select name from public.structures where id = $2) as s,
        (select name from public.designs where id = $3) as d,
-       (select title from public.videos where id = $4) as v,
-       (select label from public.tournament_clocks where id = $5) as c`,
-      [bTournament, bStructure, bDesign, bVideo, bClock])
+       (select label from public.tournament_clocks where id = $4) as c`,
+      [bTournament, bStructure, bDesign, bClock])
 
     await a.user.q(`update public.tournaments set name = 'hacked', is_public = false where id = $1`, [bTournament])
     await a.user.q(`update public.structures set name = 'hacked' where id = $1`, [bStructure])
     await a.user.q(`update public.structure_levels set small_blind = 1 where structure_id = $1`, [bStructure])
     await a.user.q(`update public.designs set name = 'hacked' where id = $1`, [bDesign])
-    await a.user.q(`update public.videos set title = 'hacked' where id = $1`, [bVideo])
     await a.user.q(`update public.tournament_clocks set label = 'hacked', is_hidden = true where id = $1`, [bClock])
     await a.user.q(`update public.clock_groups set name = 'hacked' where id = $1`, [bGroup])
     await a.user.q(`update public.multi_layouts set name = 'hacked' where id = $1`, [bLayout])
-    for (const table of ['tournaments', 'structures', 'designs', 'videos', 'tournament_clocks', 'clock_groups', 'multi_layouts', 'structure_levels']) {
+    for (const table of ['tournaments', 'structures', 'designs', 'tournament_clocks', 'clock_groups', 'multi_layouts', 'structure_levels']) {
       await a.user.q(`delete from public.${table} where store_id = $1`, [b.storeId])
     }
 
@@ -97,9 +91,8 @@ describe('매장 격리', () => {
        (select name from public.tournaments where id = $1) as t,
        (select name from public.structures where id = $2) as s,
        (select name from public.designs where id = $3) as d,
-       (select title from public.videos where id = $4) as v,
-       (select label from public.tournament_clocks where id = $5) as c`,
-      [bTournament, bStructure, bDesign, bVideo, bClock])
+       (select label from public.tournament_clocks where id = $4) as c`,
+      [bTournament, bStructure, bDesign, bClock])
     expect(after).toEqual(before)
     const [{ n }] = await sql<{ n: number }>(`select count(*)::int as n from public.structure_levels where structure_id = $1 and small_blind = 1`, [bStructure])
     expect(n).toBe(0)
@@ -110,26 +103,14 @@ describe('매장 격리', () => {
       .rejects.toThrow(/row-level security|foreign key/)
   })
 
-  it('다른 매장의 스트럭쳐·디자인·영상·묶음을 자기 데이터에 끼워 넣을 수 없다', async () => {
+  it('다른 매장의 스트럭쳐·디자인·묶음을 자기 데이터에 끼워 넣을 수 없다', async () => {
     await expect(a.user.q(`update public.tournaments set structure_id = $1 where id = $2`, [bStructure, aTournament])).rejects.toThrow(/foreign key/)
     await expect(a.user.q(`update public.tournaments set design_id = $1 where id = $2`, [bDesign, aTournament])).rejects.toThrow(/foreign key/)
     await expect(a.user.q(`update public.tournament_clocks set design_id = $1 where id = $2`, [bDesign, aClock])).rejects.toThrow(/foreign key/)
     await expect(a.user.q(`update public.tournament_clocks set group_id = $1 where id = $2`, [bGroup, aClock])).rejects.toThrow(/foreign key/)
     await expect(a.user.q(`update public.stores set default_design_id = $1 where id = $2`, [bDesign, a.storeId])).rejects.toThrow(/foreign key/)
-    await expect(a.user.q(
-      `insert into public.structure_levels (structure_id, store_id, position, kind, duration_sec, video_id)
-       select id, store_id, 990, 'break', 60, $1 from public.structures where is_default`, [bVideo])).rejects.toThrow(/foreign key/)
     await expect(a.user.rpc('create_tournament', { p: { name: 'x', structure_id: bStructure } })).rejects.toThrow(/structure not found|foreign key/)
     await expect(a.user.rpc('create_tournament', { p: { name: 'x', design_id: bDesign } })).rejects.toThrow(/foreign key/)
-  })
-
-  it('영상 id 를 설정에 적어 넣어도 다른 매장 영상은 따라오지 않는다', async () => {
-    await a.user.q(`update public.tournaments set break_video = $1::jsonb where id = $2`,
-      [JSON.stringify({ mode: 'single', ids: [bVideo] }), aTournament])
-    const clock = await a.user.rpc<{ videos: unknown[] }>('store_clock', { p_clock_id: aClock })
-    expect(clock.videos).toEqual([])
-    const [pub] = await guest().rpc<{ videos: unknown[] }[]>('public_clocks', { p_ids: [aClock] })
-    expect(pub.videos).toEqual([])
   })
 
   it('다른 매장의 클락은 함수로도 조작·조회할 수 없다', async () => {

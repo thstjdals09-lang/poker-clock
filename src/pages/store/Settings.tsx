@@ -15,7 +15,6 @@ import { assetUrl, passwordMatches, staff } from '../../lib/supabase'
 interface Usage {
   used_bytes: number
   quota_bytes: number
-  allow_video_upload: boolean
 }
 
 const mb = (bytes: number) => (bytes / 1048576).toFixed(bytes >= 10 * 1048576 ? 0 : 1)
@@ -215,7 +214,7 @@ function StorageUsage() {
           </div>
           <p className="font-num text-sm text-ink-100" data-testid="storage-usage">{mb(usage.used_bytes)}MB / {mb(usage.quota_bytes)}MB 사용</p>
           <p className="text-xs text-ink-400">
-            로고·배경 이미지{usage.allow_video_upload ? '와 올린 영상' : ''}이 차지하는 용량입니다. 한도를 넘으면 새 파일을 올릴 수 없습니다. 한도는 서비스 관리자가 정합니다.
+            로고·배경·홍보물 이미지가 차지하는 용량입니다. 한도를 넘으면 새 파일을 올릴 수 없습니다. 한도는 서비스 관리자가 정합니다.
           </p>
         </>
       )}

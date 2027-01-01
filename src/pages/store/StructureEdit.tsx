@@ -5,7 +5,7 @@ import { useMyStore } from '../../auth/AuthProvider'
 import { Button, Card, ErrorNote, Field, Input, Loading, Modal, Select, Textarea, Toggle, cx, useAction, useFeedback } from '../../components/ui'
 import { applyStructure } from '../../data/commands'
 import { useQuery } from '../../data/hooks'
-import { formatDuration, loadStructure, loadStructures, loadVideos, saveStructure, type LevelRow, type StructureRow } from '../../data/store-api'
+import { formatDuration, loadStructure, loadStructures, saveStructure, type LevelRow, type StructureRow } from '../../data/store-api'
 import { unwrap, userError } from '../../lib/api'
 import { staff } from '../../lib/supabase'
 import { useStoreData } from './StoreLayout'
@@ -23,10 +23,10 @@ const MAX_SEC = 86400
 
 const BLANK_META: Meta = { name: '', description: '', is_default: false, is_template: false, is_shared: false, auto_advance: true, allow_manual: true, after_last: 'hold' }
 const level = (sb: number, bb: number, ante: number, sec: number): Row => ({
-  key: newKey(), kind: 'level', small_blind: sb, big_blind: bb, ante, duration_sec: sec, note: '', is_enabled: true, video_id: null,
+  key: newKey(), kind: 'level', small_blind: sb, big_blind: bb, ante, duration_sec: sec, note: '', is_enabled: true,
 })
 const breakRow = (sec: number): Row => ({
-  key: newKey(), kind: 'break', small_blind: 0, big_blind: 0, ante: 0, duration_sec: sec, note: '', is_enabled: true, video_id: null,
+  key: newKey(), kind: 'break', small_blind: 0, big_blind: 0, ante: 0, duration_sec: sec, note: '', is_enabled: true,
 })
 
 /** 칩 금액을 쓰기 좋은 단위로 맞춘다 (배율을 곱한 뒤) */
@@ -93,8 +93,6 @@ export default function StructureEdit() {
   const sourceId = isNew ? from : structureId
   const q = useQuery(sourceId ? `structure:${sourceId}` : null, () => loadStructure(sourceId))
   const others = useQuery(isNew ? 'structures' : null, loadStructures)
-  const videoList = useQuery('videos', loadVideos)
-  const videos = videoList.data ?? []
 
   const [meta, setMeta] = useState<Meta>(BLANK_META)
   const [rows, setRows] = useState<Row[]>(() => [level(100, 200, 0, 1200)])
@@ -254,12 +252,10 @@ export default function StructureEdit() {
     if (meta.name.trim() === '') throw userError('스트럭쳐 이름을 입력해 주세요.')
     if (summary.levels === 0) throw userError('사용하는 레벨이 하나 이상 있어야 합니다.')
     if (firstError) throw userError(`레벨 입력을 확인해 주세요: ${firstError}`)
-    // 그 사이 지워진 영상은 지정을 풀고 저장한다 (영상 목록을 읽었을 때만 판단한다)
-    const known = videoList.data ? new Set(videoList.data.map((v) => v.id)) : null
     const input = {
       ...meta,
       name: meta.name.trim(),
-      levels: rows.map(({ key: _key, ...r }) => ({ ...r, video_id: r.kind === 'break' && r.video_id && (!known || known.has(r.video_id)) ? r.video_id : null })),
+      levels: rows.map(({ key: _key, ...r }) => r),
     }
     const id = await saveStructure(isNew ? null : structureId, input)
     setSaved(signature(meta, rows))
@@ -454,21 +450,7 @@ export default function StructureEdit() {
                     </td>
                     {isBreak ? (
                       <td className={cell} colSpan={3}>
-                        {videos.length > 0 || r.video_id ? (
-                          <select
-                            value={r.video_id && videos.some((v) => v.id === r.video_id) ? r.video_id : ''}
-                            onChange={(e) => patch(r.key, { video_id: e.target.value || null })}
-                            aria-label="이 브레이크에 틀 영상"
-                            title="이 브레이크에만 다른 영상을 틀 때 고릅니다"
-                            className="h-9 w-full min-w-40 rounded-lg border-2 border-ink-600 bg-ink-900 px-2 text-sm text-sky-100 focus:border-gold-400 focus:outline-none"
-                            data-testid="break-video-select"
-                          >
-                            <option value="">영상: 게임 설정 따름</option>
-                            {videos.map((v) => <option key={v.id} value={v.id}>{v.title}{v.is_enabled ? '' : ' (사용 안 함)'}</option>)}
-                          </select>
-                        ) : (
-                          <span className="block text-center text-xs text-sky-200/70">브레이크</span>
-                        )}
+                        <span className="block text-center text-xs text-sky-200/70">브레이크</span>
                       </td>
                     ) : (
                       <>

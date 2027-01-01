@@ -5,14 +5,10 @@ import type { BreakVideoSetting, ClockData, VideoInfo } from './types.ts'
 export const BREAK_VIDEO_MODES = ['none', 'single', 'sequence', 'random'] as const
 export type BreakVideoMode = (typeof BREAK_VIDEO_MODES)[number]
 
-export const BREAK_VIDEO_MODE_LABEL: Record<BreakVideoMode, string> = {
-  none: '영상 없이 클락만',
-  single: '한 영상만',
-  sequence: '브레이크마다 차례로',
-  random: '브레이크마다 무작위',
-}
+/** 관리자가 고를 수 있는 방식 (서비스 설정 break_video) */
+export const ADMIN_BREAK_VIDEO_MODES = ['sequence', 'random', 'none'] as const satisfies readonly BreakVideoMode[]
 
-/** 한 토너먼트에 고를 수 있는 영상 수 */
+/** 브레이크에 쓰는 영상 수 (켜 둔 것 중 앞에서부터) */
 export const BREAK_VIDEO_MAX = 20
 
 export const NO_BREAK_VIDEO: BreakVideoSetting = { mode: 'none', ids: [], loop: true, autoplay: true, sound: false }
@@ -78,8 +74,7 @@ function hash(text: string): number {
 /**
  * 지금 브레이크에 틀 영상. 브레이크가 아니거나 틀 영상이 없으면 null.
  * 기기마다 다르게 고르지 않는다: 같은 브레이크에는 모든 화면이 같은 영상을 튼다 ("무작위"도 클락과 브레이크 번호로 정해진다).
- *   1) 스트럭쳐에서 이 브레이크에 지정한 영상
- *   2) 토너먼트의 브레이크 영상 설정 (한 영상 / 차례로 / 무작위)
+ * 영상과 트는 방식은 최고 관리자가 정한 것을 서버가 내려 준다 (모든 매장 공통). 매장이 고르는 값은 없다.
  */
 export function pickBreakVideo(
   clock: Pick<ClockData, 'id' | 'videos' | 'break_video'>,
@@ -91,11 +86,6 @@ export function pickBreakVideo(
   const byId = new Map(videos.map((v) => [v.id, v]))
 
   const segment = view.segment
-  if (!view.adhocBreak && segment?.k === 'B' && segment.vid) {
-    const own = byId.get(segment.vid)
-    if (own) return own
-  }
-
   const setting = sanitizeBreakVideo(clock.break_video)
   if (setting.mode === 'none') return null
   // 꺼 두었거나 지운 영상은 서버가 목록에서 빼고 준다

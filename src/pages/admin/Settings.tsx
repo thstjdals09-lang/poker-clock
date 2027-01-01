@@ -1,6 +1,6 @@
 // 관리자: 서비스 전체 설정.
 import { useEffect, useState } from 'react'
-import { Badge, Button, Card, ErrorNote, Field, Input, Loading, Modal, PageHeader, Textarea, Toggle, useAction, useFeedback } from '../../components/ui'
+import { Badge, Button, Card, ErrorNote, Field, Input, Loading, Modal, PageHeader, Textarea, useAction, useFeedback } from '../../components/ui'
 import { useQuery } from '../../data/hooks'
 import { adminUsers, generatePassword } from '../../lib/admin-api'
 import { rpc, unwrap, userError } from '../../lib/api'
@@ -120,10 +120,9 @@ export default function Settings() {
     return {
       site_name: typeof map.get('site_name') === 'string' ? (map.get('site_name') as string) : '',
       notice: typeof map.get('notice') === 'string' ? (map.get('notice') as string) : '',
-      allow_video_upload: map.get('allow_video_upload') !== false,
     }
   })
-  const [form, setForm] = useState({ site_name: '', notice: '', allow_video_upload: true })
+  const [form, setForm] = useState({ site_name: '', notice: '' })
   const [run, busy] = useAction()
 
   const loaded = q.data
@@ -139,9 +138,6 @@ export default function Settings() {
     const client = staff()
     if (form.site_name !== loaded.site_name) await rpc(client, 'admin_set_setting', { p_key: 'site_name', p_value: form.site_name.trim() })
     if (form.notice !== loaded.notice) await rpc(client, 'admin_set_setting', { p_key: 'notice', p_value: form.notice.trim() })
-    if (form.allow_video_upload !== loaded.allow_video_upload) {
-      await rpc(client, 'admin_set_setting', { p_key: 'allow_video_upload', p_value: form.allow_video_upload })
-    }
     await q.reload()
     feedback.ok('저장했습니다.')
   })
@@ -156,12 +152,6 @@ export default function Settings() {
         <Field label="공지" hint="손님 화면(첫 화면·일정표·매장 화면) 위쪽에 표시됩니다. 비워 두면 표시하지 않습니다.">
           <Textarea value={form.notice} maxLength={300} onChange={(e) => setForm({ ...form, notice: e.target.value })} />
         </Field>
-        <Toggle
-          checked={form.allow_video_upload}
-          onChange={(v) => setForm({ ...form, allow_video_upload: v })}
-          label="매장의 브레이크 영상 업로드 허용"
-          hint="끄면 새 영상 파일을 올릴 수 없습니다 (YouTube 주소 등록과 이미 올린 영상은 계속 쓸 수 있습니다). 저장 공간이 부족할 때 사용합니다."
-        />
         <div className="flex justify-end">
           <Button variant="primary" busy={busy} disabled={!dirty} onClick={() => void save()}>저장</Button>
         </div>

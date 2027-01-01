@@ -12,7 +12,7 @@ import { LOGIN_ID_PATTERN, PASSWORD_MIN_LENGTH, STORE_SLUG_PATTERN, normalizeLog
 import { serverNow } from '../../lib/server-time'
 import { staff } from '../../lib/supabase'
 import { PROMO_STATE } from '../store/Promos'
-import { IssuedAccount, formatBytes, formatWhen, loadAdminStores, type AdminAccount, type AdminStore } from './Stores'
+import { IssuedAccount, formatWhen, loadAdminStores, type AdminAccount, type AdminStore } from './Stores'
 
 function AccountDialog({ storeId, account, onClose, onDone }: {
   storeId: string
@@ -234,7 +234,6 @@ export default function StoreDetail() {
     ['토너먼트', `${store.tournaments}개`],
     ['스트럭쳐', `${store.structures}개`],
     ['디자인', `${store.designs}개`],
-    ['브레이크 영상', `${store.videos}개 (${formatBytes(store.upload_bytes)})`],
     ['최근 30일 조작', `${store.events_30d}회`],
     ['마지막 활동', formatWhen(store.last_activity_ms)],
     ['발급일', formatWhen(store.created_ms)],

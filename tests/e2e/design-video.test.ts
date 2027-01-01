@@ -1,4 +1,5 @@
-// 디자인 관리(만들기·미리보기·적용 순서)와 브레이크 영상(등록·올리기·브레이크 재생·복귀·실패해도 클락 정상).
+// 디자인 관리(만들기·미리보기·적용 순서)와 브레이크 영상(최고 관리자만 등록·올리기, 모든 매장의 브레이크에 재생·복귀·실패해도 클락 정상).
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { adminClient, makeStore, rpc, type ApiStore } from '../api/helpers.ts'
@@ -9,6 +10,9 @@ let store: ApiStore
 let rival: ApiStore
 let op: { context: BrowserContext; page: Page; errors: string[] }
 let guest: { context: BrowserContext; page: Page; errors: string[] }
+let boss: { context: BrowserContext; page: Page; errors: string[] }
+let adminApi: SupabaseClient
+let rivalClockId = ''
 let tournamentId = ''
 let clockId = ''
 let casinoId = ''
@@ -28,8 +32,12 @@ const faceLook = (page: Page): Promise<{ layout: string; timer: string }> =>
 const expectLook = (page: Page, want: { layout: string; timer: string }, message: string) =>
   expect.poll(() => faceLook(page), { timeout: 10_000, message }).toEqual(want)
 const command = (cmd: string, args: Record<string, unknown> = {}) => rpc(store.c, 'clock_command', { p_clock_id: clockId, p_cmd: cmd, p_args: args })
-const setBreakVideo = async (value: Record<string, unknown>) => {
-  const { error } = await store.c.from('tournaments').update({ break_video: value }).eq('id', tournamentId)
+/** 트는 방법 (최고 관리자의 서비스 설정) */
+const setPlay = (value: { mode?: string; loop?: boolean; autoplay?: boolean; sound?: boolean }) =>
+  rpc(adminApi, 'admin_set_setting', { p_key: 'break_video', p_value: { mode: 'sequence', loop: true, autoplay: true, sound: false, ...value } })
+/** 영상을 켜고 끈다 (켜 둔 영상만 브레이크에 나온다) */
+const setEnabled = async (id: string, on: boolean) => {
+  const { error } = await adminApi.from('break_videos').update({ is_enabled: on }).eq('id', id)
   if (error) throw new Error(error.message)
 }
 const timerSeconds = async (page: Page) => seconds((await page.getByTestId('face-timer').first().textContent()) ?? '')
@@ -76,8 +84,11 @@ const isPlaying = (page: Page) =>
 beforeAll(async () => {
   browser = await launch()
   const admin = await adminClient()
+  adminApi = admin
   store = await makeStore(admin, 'look')
   rival = await makeStore(admin, 'rival')
+  // 브레이크 영상은 모든 매장에 똑같이 나오므로 깨끗한 상태에서 시작한다
+  await admin.from('break_videos').delete().neq('title', '')
   const made = await rpc(store.c, 'create_tournament', { p: { name: 'DESIGN EVENT', clock_label: 'TABLE A', entries: 64, starting_chips: 30000, reg_close_level: 3 } })
   tournamentId = made.tournament_id
   clockId = made.clock_id
@@ -86,9 +97,15 @@ beforeAll(async () => {
   guest = await newPage(browser, { width: 1280, height: 720 })
   await signIn(op.page, 'store', store.loginId, store.password)
   await op.page.getByTestId('store-name').waitFor()
+  boss = await newPage(browser)
+  await signIn(boss.page, 'admin', 'admin', 'admin-pass-1234')
+  await boss.page.getByRole('navigation', { name: '관리자 메뉴' }).waitFor()
 })
 
 afterAll(async () => {
+  // 다른 시험의 브레이크에 영상이 나오지 않게 되돌려 둔다
+  await adminApi?.from('break_videos').delete().neq('title', '')
+  await setPlay({}).catch(() => {})
   await browser?.close()
 })
 
@@ -334,30 +351,30 @@ describe('디자인 관리', () => {
   })
 })
 
-describe('브레이크 영상', () => {
-  test('유튜브 주소로 등록한다 (잘못된 주소는 받지 않는다)', async () => {
-    const page = op.page
-    await page.getByRole('navigation', { name: '매장 메뉴' }).getByRole('link', { name: '브레이크 영상 관리' }).click()
+describe('브레이크 영상 (최고 관리자만 관리한다)', () => {
+  test('관리자가 유튜브 주소로 등록한다 (잘못된 주소는 받지 않는다)', async () => {
+    const page = boss.page
+    await page.getByRole('navigation', { name: '관리자 메뉴' }).getByRole('link', { name: '브레이크 영상' }).click()
+    await page.getByTestId('video-settings').waitFor({ timeout: 8000 })
     await page.getByTestId('video-youtube').first().click()
     await page.locator('input[name="video_url"]').fill('https://example.com/watch?v=' + YT)
     await dialog(page).getByText('유튜브 영상 주소가 아닙니다').waitFor()
     expect(await page.getByTestId('video-save').isDisabled()).toBe(true)
     await page.locator('input[name="video_url"]').fill(`https://youtu.be/${YT}?si=abc`)
-    await page.locator('input[name="video_title"]').fill('매장 홍보 영상')
+    await page.locator('input[name="video_title"]').fill('서비스 안내 영상')
     await page.getByTestId('video-save').click()
     await toast(page, '영상을 등록했습니다')
-    const card = page.getByTestId('video-card').filter({ hasText: '매장 홍보 영상' })
+    const card = page.getByTestId('video-card').filter({ hasText: '서비스 안내 영상' })
     await card.getByText('유튜브', { exact: true }).waitFor()
-    const row = (await store.c.from('videos').select('id, source, youtube_id').eq('title', '매장 홍보 영상').single()).data!
+    const row = (await adminApi.from('break_videos').select('id, source, youtube_id').eq('title', '서비스 안내 영상').single()).data!
     expect(row).toMatchObject({ source: 'youtube', youtube_id: YT })
     youtubeVideoId = row.id
   })
 
-  test('영상 파일을 올린다 (형식이 다른 파일은 받지 않고, 올린 만큼 사용량이 는다)', async () => {
-    const page = op.page
+  test('관리자가 영상 파일을 올린다 (형식이 다른 파일은 받지 않고, 관리자 폴더에 저장된다)', async () => {
+    const page = boss.page
     const webm = await makeWebm(page, 1600)
     expect(webm.length).toBeGreaterThan(1000)
-    const usageBefore = (await page.getByTestId('video-usage').textContent()) ?? ''
 
     await page.getByTestId('video-upload').click()
     await page.getByTestId('video-file').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
@@ -371,14 +388,14 @@ describe('브레이크 영상', () => {
     await toast(page, '영상을 올렸습니다')
     const card = page.getByTestId('video-card').filter({ hasText: '스폰서 영상' })
     await card.getByText('올린 파일').waitFor()
-    const row = (await store.c.from('videos').select('id, source, storage_path, thumbnail_path, size_bytes').eq('title', '스폰서 영상').single()).data!
+    const row = (await adminApi.from('break_videos').select('id, source, storage_path, thumbnail_path, size_bytes, sort_order').eq('title', '스폰서 영상').single()).data!
     expect(row.source).toBe('upload')
-    expect(row.storage_path).toMatch(new RegExp(`^${store.storeId}/video-`))
+    expect(row.storage_path).toMatch(/^admin\/video-/)
     expect(row.size_bytes).toBe(webm.length)
     // 영상의 한 장면이 썸네일로 저장된다
-    expect(row.thumbnail_path).toMatch(new RegExp(`^${store.storeId}/thumb-`))
+    expect(row.thumbnail_path).toMatch(/^admin\/thumb-/)
+    expect(row.sort_order, '나중에 등록한 것이 뒤에 온다').toBe(2)
     fileVideoId = row.id
-    await expect.poll(() => page.getByTestId('video-usage').textContent(), { timeout: 8000 }).not.toBe(usageBefore)
 
     // 미리 보기에서 실제로 재생된다
     await card.getByRole('button', { name: '미리 보기', exact: true }).click()
@@ -391,17 +408,61 @@ describe('브레이크 영상', () => {
     await shot(page, 'video-list')
   })
 
-  test('토너먼트에 영상을 지정하면 브레이크가 시작될 때 자동으로 나오고, 브레이크가 끝나면 클락 화면으로 돌아온다', async () => {
+  test('차례를 바꾸면 모든 매장의 클락이 받는 순서가 바뀐다', async () => {
+    const page = boss.page
+    const titles = () => page.getByTestId('video-card').locator('p[title]').evaluateAll((els: any[]) => els.map((el) => el.getAttribute('title')))
+    expect(await titles()).toEqual(['서비스 안내 영상', '스폰서 영상'])
+    await page.getByTestId('video-card').filter({ hasText: '스폰서 영상' }).getByTestId('video-up').click()
+    await expect.poll(titles, { timeout: 8000 }).toEqual(['스폰서 영상', '서비스 안내 영상'])
+    const own = await rpc(store.c, 'store_clock', { p_clock_id: clockId })
+    expect(own.break_video.ids).toEqual([fileVideoId, youtubeVideoId])
+    expect(own.videos.map((v: { title: string }) => v.title)).toEqual(['스폰서 영상', '서비스 안내 영상'])
+    const made = await rpc(rival.c, 'create_tournament', { p: { name: 'RIVAL EVENT' } })
+    rivalClockId = made.clock_id
+    expect((await rpc(rival.c, 'store_clock', { p_clock_id: rivalClockId })).break_video.ids, '다른 매장도 같은 목록을 받는다').toEqual([fileVideoId, youtubeVideoId])
+  })
+
+  test('매장 운영 화면에는 영상 메뉴도, 게임·브레이크별 영상 설정도 없다. 매장 계정으로는 영상을 읽거나 만들 수 없다', async () => {
     const page = op.page
+    const menu = await page.getByRole('navigation', { name: '매장 메뉴' }).getByRole('link').allInnerTexts()
+    expect(menu.filter((m) => m.includes('영상'))).toEqual([])
     await page.goto(appUrl(`/store/tournaments/${tournamentId}`))
-    await page.locator('select[name="break_video_mode"]').selectOption('single')
-    await page.locator('select[name="break_video_single"] option', { hasText: '스폰서 영상' }).waitFor({ state: 'attached' })
-    await page.locator('select[name="break_video_single"]').selectOption(fileVideoId)
-    await shot(page, 'video-tournament-fields')
-    await page.getByTestId('tournament-save').click()
-    await toast(page, '저장했습니다')
-    expect((await store.c.from('tournaments').select('break_video').eq('id', tournamentId).single()).data!.break_video)
-      .toEqual({ mode: 'single', ids: [fileVideoId], loop: true, autoplay: true, sound: false })
+    await page.getByTestId('tournament-save').waitFor({ timeout: 8000 })
+    expect(await page.locator('select[name="break_video_mode"]').count()).toBe(0)
+    expect(await page.getByText('브레이크 영상').count()).toBe(0)
+    // 브레이크가 들어 있는 스트럭쳐를 열어도 브레이크 줄에 영상 고르기가 없다
+    const withBreak = (await store.c.from('structure_levels').select('structure_id').eq('kind', 'break').limit(1)).data!
+    expect(withBreak.length).toBe(1)
+    await page.goto(appUrl(`/store/structures/${withBreak[0].structure_id}`))
+    await page.getByTestId('structure-save').waitFor({ timeout: 8000 })
+    expect(await page.getByTestId('break-video-select').count()).toBe(0)
+    expect(await page.locator('select[aria-label="이 브레이크에 틀 영상"]').count()).toBe(0)
+    // 예전 주소로 들어가도 영상 화면은 없다
+    await page.goto(appUrl('/store/videos'))
+    await page.waitForTimeout(800)
+    expect(await page.getByTestId('video-card').count()).toBe(0)
+    expect(await page.getByTestId('video-youtube').count()).toBe(0)
+
+    // 화면을 거치지 않고 직접 요청해도 막힌다
+    expect((await store.c.from('break_videos').select('id')).data).toEqual([])
+    expect((await store.c.from('break_videos').insert({ title: '매장이 넣음', source: 'youtube', youtube_id: YT }).select('id')).error).not.toBeNull()
+    expect((await store.c.from('break_videos').update({ is_enabled: false }).eq('id', fileVideoId).select('id')).data).toEqual([])
+    expect((await store.c.from('break_videos').delete().eq('id', fileVideoId).select('id')).data).toEqual([])
+    expect((await rpc(store.c, 'admin_set_setting', { p_key: 'break_video', p_value: { mode: 'none', loop: true, autoplay: true, sound: false } }).catch((e: Error) => e.message))).toMatch(/super admin required/)
+    // 게임에 "영상 없음"을 적어 넣어도 클락이 받는 값은 관리자 설정이다
+    await store.c.from('tournaments').update({ break_video: { mode: 'none', ids: [] } }).eq('id', tournamentId)
+    expect((await rpc(store.c, 'store_clock', { p_clock_id: clockId })).break_video).toMatchObject({ mode: 'sequence', ids: [fileVideoId, youtubeVideoId] })
+    // 관리자 화면의 주소도 매장 계정으로는 열리지 않는다
+    await page.goto(appUrl('/admin/videos'))
+    await page.waitForTimeout(800)
+    expect(await page.getByTestId('video-settings').count()).toBe(0)
+    await page.goto(appUrl('/store'))
+    await page.getByTestId('store-name').waitFor()
+  })
+
+  test('브레이크가 시작되면 관리자가 켜 둔 영상이 자동으로 나오고, 브레이크가 끝나면 클락 화면으로 돌아온다', async () => {
+    // 올린 파일 하나만 켜 둔다 (유튜브는 시험 환경에서 재생을 확인할 수 없다)
+    await setEnabled(youtubeVideoId, false)
 
     // 레벨 진행 중에는 영상이 없다
     await guest.page.goto(appUrl(`/c/${clockId}?tv=1`))
@@ -437,8 +498,37 @@ describe('브레이크 영상', () => {
     expect(faceProblems(await faces(guest.page))).toEqual([])
   })
 
-  test('반복을 끄면 영상이 끝난 뒤 클락 화면으로 돌아오고, 버튼으로 다시 틀 수 있다. 자동 재생을 끄면 버튼을 눌러야 나온다', async () => {
-    await setBreakVideo({ mode: 'single', ids: [fileVideoId], loop: false, autoplay: true, sound: false })
+  test('영상을 등록하지 않은 다른 매장의 브레이크에도 같은 영상이 나온다', async () => {
+    const send = (cmd: string, args: Record<string, unknown> = {}) => rpc(rival.c, 'clock_command', { p_clock_id: rivalClockId, p_cmd: cmd, p_args: args })
+    const other = await newPage(browser, { width: 1280, height: 720 })
+    try {
+      await other.page.goto(appUrl(`/c/${rivalClockId}?tv=1`))
+      await face(other.page).waitFor()
+      expect((await send('start')).ok).toBe(true)
+      await expect.poll(() => face(other.page).getAttribute('data-state')).toBe('running')
+      expect((await send('break_start', { duration_sec: 300 })).ok).toBe(true)
+      await other.page.getByTestId('break-video').waitFor({ timeout: 8000 })
+      await expect.poll(() => isPlaying(other.page), { timeout: 10_000 }).toBe(true)
+      expect((await send('break_end')).ok).toBe(true)
+      await other.page.getByTestId('break-video').waitFor({ state: 'detached', timeout: 8000 })
+      expect(other.errors).toEqual([])
+    } finally {
+      await other.context.close()
+    }
+  })
+
+  test('관리자가 반복을 끄면 영상이 끝난 뒤 클락 화면으로 돌아오고, 버튼으로 다시 틀 수 있다. 자동 재생을 끄면 버튼을 눌러야 나온다', async () => {
+    // 관리자 화면에서 "끝나면 다시 재생"을 끈다
+    const page = boss.page
+    const settings = page.getByTestId('video-settings')
+    expect(await page.getByTestId('video-settings-save').isDisabled()).toBe(true)
+    await settings.getByText('끝나면 다시 재생', { exact: true }).click()
+    await shot(page, 'video-admin-settings')
+    await page.getByTestId('video-settings-save').click()
+    await toast(page, '저장했습니다')
+    expect((await adminApi.from('public_settings').select('value').eq('key', 'break_video').single()).data!.value)
+      .toEqual({ mode: 'sequence', loop: false, autoplay: true, sound: false })
+
     expect((await command('break_start', { duration_sec: 300 })).ok).toBe(true)
     await guest.page.getByTestId('break-video').waitFor({ timeout: 8000 })
     // 1.6초짜리 영상이 끝나면 브레이크 중이어도 클락 화면으로 돌아온다
@@ -457,7 +547,7 @@ describe('브레이크 영상', () => {
     await expect.poll(() => face(guest.page).getAttribute('data-break')).toBe('0')
 
     // 자동 재생 끔: 브레이크가 시작돼도 영상이 나오지 않고, 버튼을 눌러야 나온다
-    await setBreakVideo({ mode: 'single', ids: [fileVideoId], loop: true, autoplay: false, sound: false })
+    await setPlay({ autoplay: false })
     expect((await command('break_start', { duration_sec: 300 })).ok).toBe(true)
     await expect.poll(() => face(guest.page).getAttribute('data-break')).toBe('1')
     await guest.page.mouse.move(430, 330)
@@ -471,13 +561,14 @@ describe('브레이크 영상', () => {
     await guest.page.getByTestId('break-video').waitFor({ state: 'detached' })
     expect(await face(guest.page).getAttribute('data-break')).toBe('1')
     expect((await command('break_end')).ok).toBe(true)
+    await setPlay({})
   })
 
-  test('영상을 “사용 안 함”으로 바꾸면 브레이크에 나오지 않는다', async () => {
-    const page = op.page
-    await setBreakVideo({ mode: 'single', ids: [fileVideoId], loop: true, autoplay: true, sound: false })
-    await page.goto(appUrl('/store/videos'))
+  test('관리자가 영상을 “사용 안 함”으로 바꾸면 나오지 않고, 다시 켜면 진행 중인 브레이크에 바로 나온다', async () => {
+    const page = boss.page
+    await page.reload()
     const card = page.getByTestId('video-card').filter({ hasText: '스폰서 영상' })
+    await card.waitFor({ timeout: 8000 })
     await card.getByText('사용', { exact: true }).click()
     await card.getByText('사용 안 함').waitFor()
     expect((await command('break_start', { duration_sec: 300 })).ok).toBe(true)
@@ -485,17 +576,34 @@ describe('브레이크 영상', () => {
     await guest.page.waitForTimeout(1500)
     expect(await guest.page.getByTestId('break-video').count()).toBe(0)
     expect(await guest.page.getByTestId('break-video-open').count()).toBe(0)
-    // 다시 켜면 진행 중인 브레이크에도 바로 나온다
+    // 다시 켜면 열려 있는 매장 화면이 새로 고치지 않아도 따라온다
     await card.getByText('사용', { exact: true }).click()
     await guest.page.getByTestId('break-video').waitFor({ timeout: 10_000 })
     expect((await command('break_end')).ok).toBe(true)
     await guest.page.getByTestId('break-video').waitFor({ state: 'detached', timeout: 8000 })
   })
 
+  test('“틀지 않음”으로 두면 어느 매장의 브레이크에도 영상이 나오지 않는다', async () => {
+    const page = boss.page
+    await page.locator('select[name="break_video_mode"]').selectOption('none')
+    await page.getByTestId('video-settings-save').click()
+    await expect.poll(async () => (await rpc(store.c, 'store_clock', { p_clock_id: clockId })).break_video.mode, { timeout: 8000 }).toBe('none')
+    expect((await command('break_start', { duration_sec: 300 })).ok).toBe(true)
+    await expect.poll(() => face(guest.page).getAttribute('data-break')).toBe('1')
+    await guest.page.waitForTimeout(1500)
+    expect(await guest.page.getByTestId('break-video').count()).toBe(0)
+    expect(await guest.page.getByTestId('break-video-open').count()).toBe(0)
+    expect((await command('break_end')).ok).toBe(true)
+    await page.locator('select[name="break_video_mode"]').selectOption('sequence')
+    await page.getByTestId('video-settings-save').click()
+    await expect.poll(async () => (await rpc(store.c, 'store_clock', { p_clock_id: clockId })).break_video.mode, { timeout: 8000 }).toBe('sequence')
+  })
+
   test('영상을 불러오지 못해도 클락은 멈추지 않고, 잠시 뒤 클락 화면으로 돌아온다', async () => {
     // 유튜브에 닿지 못하는 상황을 만든다
     await guest.context.route(/youtube|ytimg/, (route) => route.abort())
-    await setBreakVideo({ mode: 'single', ids: [youtubeVideoId], loop: true, autoplay: true, sound: false })
+    await setEnabled(fileVideoId, false)
+    await setEnabled(youtubeVideoId, true)
     expect((await command('break_start', { duration_sec: 300 })).ok).toBe(true)
     const frame = guest.page.getByTestId('break-video-youtube')
     await frame.waitFor({ timeout: 8000 })
@@ -517,69 +625,30 @@ describe('브레이크 영상', () => {
     await shot(guest.page, 'video-failed-back-to-clock')
     expect((await command('break_end')).ok).toBe(true)
     await guest.context.unroute(/youtube|ytimg/)
+    await setEnabled(fileVideoId, true)
   })
 
-  test('스트럭쳐에서 브레이크마다 영상을 따로 지정하면, 그 브레이크에는 지정한 영상이 나온다', async () => {
-    const page = op.page
-    await page.goto(appUrl('/store/structures/new'))
-    await page.locator('input[name="structure_name"]').fill('영상 브레이크')
-    await page.getByTestId('add-break').click()
-    await page.getByTestId('add-level').click()
-    const select = page.getByTestId('break-video-select')
-    await select.locator('option', { hasText: '매장 홍보 영상' }).waitFor({ state: 'attached' })
-    await select.selectOption(youtubeVideoId)
-    await page.getByTestId('structure-save').click()
-    await toast(page, '스트럭쳐를 저장했습니다')
-    await page.waitForURL(/#\/store\/structures\/[0-9a-f-]{36}$/)
-    const structureId = page.url().split('/').pop()!
-    await page.reload()
-    await expect.poll(() => page.getByTestId('break-video-select').inputValue(), { timeout: 8000 }).toBe(youtubeVideoId)
-    const rows = (await store.c.from('structure_levels').select('kind, video_id').eq('structure_id', structureId).order('position')).data!
-    expect(rows).toEqual([{ kind: 'level', video_id: null }, { kind: 'break', video_id: youtubeVideoId }, { kind: 'level', video_id: null }])
-
-    // 이 스트럭쳐로 게임을 열어 브레이크에 들어가면, 게임 설정의 영상(올린 파일)이 아니라 그 브레이크에 지정한 영상(유튜브)이 나온다
-    const made = await rpc(store.c, 'create_tournament', {
-      p: { name: 'BREAK VIDEO GAME', structure_id: structureId, break_video: { mode: 'single', ids: [fileVideoId], loop: true, autoplay: true, sound: false } },
-    })
-    const send = (cmd: string) => rpc(store.c, 'clock_command', { p_clock_id: made.clock_id, p_cmd: cmd })
-    await guest.context.route(/youtube|ytimg/, (route) => route.abort())
-    await guest.page.goto(appUrl(`/c/${made.clock_id}?tv=1`))
-    await face(guest.page).waitFor()
-    expect((await send('start')).ok).toBe(true)
-    await expect.poll(() => face(guest.page).getAttribute('data-state')).toBe('running')
-    expect(await guest.page.getByTestId('break-video').count()).toBe(0)
-    expect((await send('next')).ok).toBe(true)
-    const frame = guest.page.getByTestId('break-video-youtube')
-    await frame.waitFor({ timeout: 8000 })
-    expect(await frame.getAttribute('src')).toContain(`/embed/${YT}?`)
-    expect(await guest.page.getByTestId('break-video-file').count()).toBe(0)
-    expect(await face(guest.page).getAttribute('data-break')).toBe('1')
-    // 브레이크가 끝나 다음 레벨로 넘어가면 영상이 사라지고 클락 화면으로 돌아온다
-    expect((await send('next')).ok).toBe(true)
-    await guest.page.getByTestId('break-video').waitFor({ state: 'detached', timeout: 8000 })
-    expect(await face(guest.page).getAttribute('data-break')).toBe('0')
-    expect(faceProblems(await faces(guest.page))).toEqual([])
-    await guest.context.unroute(/youtube|ytimg/)
-  })
-
-  test('다른 매장의 영상은 볼 수도, 지울 수도 없고, 영상을 지우면 파일도 함께 지워진다', async () => {
-    expect((await rival.c.from('videos').select('id').eq('id', fileVideoId)).data).toEqual([])
-    expect((await rival.c.from('videos').delete().eq('id', fileVideoId).select('id')).data).toEqual([])
-    const before = (await store.c.from('videos').select('storage_path, thumbnail_path').eq('id', fileVideoId).single()).data!
+  test('매장은 관리자의 영상 파일을 지울 수 없고, 관리자가 영상을 지우면 파일도 함께 지워진다', async () => {
+    const before = (await adminApi.from('break_videos').select('storage_path, thumbnail_path').eq('id', fileVideoId).single()).data!
     // 남의 파일은 지워지지 않는다
-    await rival.c.storage.from('videos').remove([before.storage_path])
-    const url = store.c.storage.from('videos').getPublicUrl(before.storage_path).data.publicUrl
+    await store.c.storage.from('videos').remove([before.storage_path])
+    await rival.c.storage.from('images').remove([before.thumbnail_path])
+    const url = adminApi.storage.from('videos').getPublicUrl(before.storage_path).data.publicUrl
+    const thumbUrl = adminApi.storage.from('images').getPublicUrl(before.thumbnail_path).data.publicUrl
     expect((await fetch(url, { method: 'HEAD' })).status).toBe(200)
+    expect((await fetch(thumbUrl, { method: 'HEAD' })).status).toBe(200)
+    // 매장은 영상 파일을 올릴 수도 없다
+    const upload = await store.c.storage.from('videos').upload(`${store.storeId}/video-mine.webm`, new Blob([new Uint8Array(100)], { type: 'video/webm' }), { contentType: 'video/webm' })
+    expect(upload.error).not.toBeNull()
 
-    const page = op.page
-    await page.goto(appUrl('/store/videos'))
+    const page = boss.page
+    await page.reload()
     await page.getByTestId('video-card').filter({ hasText: '스폰서 영상' }).getByRole('button', { name: '삭제' }).click()
     await dialog(page).getByRole('button', { name: '삭제' }).click()
     await toast(page, '삭제했습니다')
     expect(await page.getByTestId('video-card').filter({ hasText: '스폰서 영상' }).count()).toBe(0)
-    expect((await store.c.from('videos').select('id').eq('id', fileVideoId)).data).toEqual([])
+    expect((await adminApi.from('break_videos').select('id').eq('id', fileVideoId)).data).toEqual([])
     expect((await fetch(url, { method: 'HEAD' })).status).toBe(404)
-    const thumbUrl = store.c.storage.from('images').getPublicUrl(before.thumbnail_path).data.publicUrl
     expect((await fetch(thumbUrl, { method: 'HEAD' })).status).toBe(404)
   })
 
@@ -592,5 +661,6 @@ describe('브레이크 영상', () => {
     const real = (list: string[]) => list.filter((line) => !/youtube|ytimg|ERR_FAILED|ERR_BLOCKED/i.test(line))
     expect(real(op.errors)).toEqual([])
     expect(real(guest.errors)).toEqual([])
+    expect(real(boss.errors)).toEqual([])
   })
 })

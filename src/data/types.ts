@@ -49,7 +49,7 @@ export interface VideoInfo {
   thumb: string | null
 }
 
-/** 토너먼트의 브레이크 영상 설정 (tournaments.break_video) */
+/** 브레이크 영상을 트는 방법. 최고 관리자가 정한 값을 서버가 클락마다 내려 준다 (서비스 설정 break_video) */
 export interface BreakVideoSetting {
   /** none: 영상 없음 / single: 첫 영상만 / sequence: 브레이크마다 차례로 / random: 브레이크마다 무작위 */
   mode: 'none' | 'single' | 'sequence' | 'random'

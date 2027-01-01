@@ -78,20 +78,18 @@ describe('pickBreakVideo', () => {
     for (const p of picks) expect([id(1), id(2), id(3)]).toContain(p)
   })
 
-  it('스트럭쳐에서 브레이크에 지정한 영상이 먼저다 (설정이 영상 없음이어도)', () => {
-    expect(pickBreakVideo(clock({ mode: 'single', ids: [id(1)] }), onBreak(B(1, id(3))))?.id).toBe(id(3))
-    expect(pickBreakVideo(clock({ mode: 'none' }), onBreak(B(1, id(2))))?.id).toBe(id(2))
+  it('예전에 스트럭쳐의 브레이크에 적어 둔 영상은 보지 않는다 (관리자가 정한 설정만 따른다)', () => {
+    expect(pickBreakVideo(clock({ mode: 'single', ids: [id(1)] }), onBreak(B(1, id(3))))?.id).toBe(id(1))
+    expect(pickBreakVideo(clock({ mode: 'none' }), onBreak(B(1, id(2))))).toBeNull()
   })
 
   it('꺼 두었거나 지운 영상(서버가 목록에서 뺀 것)은 건너뛴다', () => {
     const only2 = [video(2)]
     expect(pickBreakVideo(clock({ mode: 'single', ids: [id(1), id(2)] }, only2), onBreak(B(1)))?.id).toBe(id(2))
     expect(pickBreakVideo(clock({ mode: 'single', ids: [id(1)] }, only2), onBreak(B(1)))).toBeNull()
-    // 브레이크에 지정한 영상이 없어졌으면 토너먼트 설정으로
-    expect(pickBreakVideo(clock({ mode: 'single', ids: [id(2)] }, only2), onBreak(B(1, id(3))))?.id).toBe(id(2))
   })
 
-  it('즉석 브레이크에도 토너먼트 설정의 영상이 나온다', () => {
+  it('즉석 브레이크에도 영상이 나온다', () => {
     const c = clock({ mode: 'sequence', ids: [id(1), id(2)] })
     expect(pickBreakVideo(c, adhoc(0))?.id).toBe(id(1))
     expect(pickBreakVideo(c, adhoc(1))?.id).toBe(id(2))

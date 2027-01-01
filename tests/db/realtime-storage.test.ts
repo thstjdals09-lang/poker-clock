@@ -185,7 +185,7 @@ describe('파일 저장소 권한', () => {
 
   it('저장 공간 한도를 넘으면 더 올릴 수 없다', async () => {
     await sql(`update public.stores set storage_quota_mb = 1 where id = $1`, [a.storeId])
-    await put(a.user, 'videos', `${a.storeId}/big.mp4`, 2 * 1048576)
+    await put(a.user, 'images', `${a.storeId}/big.png`, 2 * 1048576)
     const usage = await a.user.rpc<{ used_bytes: number; quota_bytes: number }>('my_storage_usage')
     expect(usage.quota_bytes).toBe(1048576)
     expect(usage.used_bytes).toBeGreaterThan(usage.quota_bytes)
@@ -195,26 +195,62 @@ describe('파일 저장소 권한', () => {
       .rejects.toThrow(/row-level security/)
     await expect(a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/renamed.png`, `${a.storeId}/logo.png`]))
       .rejects.toThrow(/row-level security/)
-    await a.user.q(`delete from storage.objects where name = $1`, [`${a.storeId}/big.mp4`])
+    await a.user.q(`delete from storage.objects where name = $1`, [`${a.storeId}/big.png`])
     await a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/renamed.png`, `${a.storeId}/logo.png`])
     await a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/logo.png`, `${a.storeId}/renamed.png`])
     // 다른 매장은 영향 없다
     await put(b.user, 'images', `${b.storeId}/ok.png`)
   })
 
-  it('관리자가 영상 업로드를 끄면 영상만 막힌다', async () => {
+  it('매장은 영상 파일을 올릴 수 없다 (브레이크 영상은 최고 관리자만 관리한다)', async () => {
+    await expect(put(b.user, 'videos', `${b.storeId}/v.mp4`)).rejects.toThrow(/row-level security/)
+    await put(b.user, 'images', `${b.storeId}/still-ok.png`)
+    // 예전에 올려 둔 영상을 덮어쓰는 것도 막힌다. 지우는 것은 된다 (자기 폴더)
+    await sql(`insert into storage.objects (bucket_id, name, metadata) values ('videos', $1, '{"size": 10}')`, [`${b.storeId}/old.mp4`])
+    await expect(b.user.q(`update storage.objects set metadata = '{"size": 20}' where name = $1`, [`${b.storeId}/old.mp4`]))
+      .rejects.toThrow(/row-level security/)
+    await b.user.q(`delete from storage.objects where name = $1`, [`${b.storeId}/old.mp4`])
+    expect((await sql(`select 1 from storage.objects where name = $1`, [`${b.storeId}/old.mp4`])).length).toBe(0)
+  })
+
+  it('최고 관리자는 관리자 폴더(admin/)에만 올리고, 매장과 손님은 그 폴더를 건드릴 수 없다', async () => {
     const admin = as(await makeUser('super_admin', null))
-    await admin.rpc('admin_set_setting', { p_key: 'allow_video_upload', p_value: false })
-    try {
-      await expect(put(b.user, 'videos', `${b.storeId}/v.mp4`)).rejects.toThrow(/row-level security/)
-      await put(b.user, 'images', `${b.storeId}/still-ok.png`)
-      // 이미 있는 영상을 덮어쓰는 것도 막힌다
-      await sql(`insert into storage.objects (bucket_id, name, metadata) values ('videos', $1, '{"size": 10}')`, [`${b.storeId}/old.mp4`])
-      await expect(b.user.q(`update storage.objects set metadata = '{"size": 20}' where name = $1`, [`${b.storeId}/old.mp4`]))
-        .rejects.toThrow(/row-level security/)
-    } finally {
-      await admin.rpc('admin_set_setting', { p_key: 'allow_video_upload', p_value: true })
-    }
-    await put(b.user, 'videos', `${b.storeId}/v.mp4`)
+    const tag = Math.random().toString(36).slice(2, 10)
+    const video = `admin/video-${tag}.mp4`
+    const thumb = `admin/thumb-${tag}.png`
+    const mine = () => sql<{ bucket_id: string; name: string }>(`select bucket_id, name from storage.objects where name like $1 order by name`, [`%${tag}%`])
+    await put(admin, 'videos', video)
+    await put(admin, 'images', thumb)
+    // 관리자라도 매장 폴더에는 올리지 못하고, 자기 파일을 매장 폴더로 옮기지도 못한다
+    await expect(put(admin, 'videos', `${a.storeId}/v-${tag}.mp4`)).rejects.toThrow(/row-level security/)
+    await expect(put(admin, 'images', `${a.storeId}/x-${tag}.png`)).rejects.toThrow(/row-level security/)
+    await expect(admin.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/moved-${tag}.mp4`, video])).rejects.toThrow(/row-level security/)
+    await expect(put(a.user, 'videos', `admin/video-store-${tag}.mp4`)).rejects.toThrow(/row-level security/)
+    await expect(put(a.user, 'images', `admin/thumb-store-${tag}.png`)).rejects.toThrow(/row-level security/)
+    await expect(put(guest(), 'videos', `admin/video-guest-${tag}.mp4`)).rejects.toThrow(/row-level security/)
+    // 매장은 관리자 파일을 목록으로 볼 수 없고, 지우거나 이름을 바꿀 수도 없다
+    expect((await a.user.q(`select name from storage.objects where name like 'admin/%'`)).length).toBe(0)
+    await a.user.q(`delete from storage.objects where name like 'admin/%'`)
+    await a.user.q(`update storage.objects set name = $1 where name = $2`, [`${a.storeId}/stolen-${tag}.mp4`, video])
+    // 매장이 자기 파일을 관리자 폴더나 영상 버킷으로 옮기는 것도 막힌다
+    const own = `${a.storeId}/own-${tag}.png`
+    await put(a.user, 'images', own)
+    await expect(a.user.q(`update storage.objects set name = $1 where name = $2`, [`admin/thumb-fake-${tag}.png`, own])).rejects.toThrow(/row-level security/)
+    await expect(a.user.q(`update storage.objects set bucket_id = 'videos' where name = $1`, [own])).rejects.toThrow(/row-level security/)
+    expect(await mine()).toEqual([
+      { bucket_id: 'images', name: own },
+      { bucket_id: 'images', name: thumb },
+      { bucket_id: 'videos', name: video },
+    ].sort((x, y) => (x.name < y.name ? -1 : 1)))
+    // 꺼진 관리자 계정은 올리지도 지우지도 못한다
+    const offId = await makeUser('super_admin', null)
+    await sql(`update public.users set is_active = false where id = $1`, [offId])
+    await expect(put(as(offId), 'videos', `admin/video-off-${tag}.mp4`)).rejects.toThrow(/row-level security/)
+    await as(offId).q(`delete from storage.objects where name = $1`, [video])
+    expect((await mine()).length).toBe(3)
+
+    await admin.q(`delete from storage.objects where name = $1`, [video])
+    expect((await mine()).map((r) => r.name)).not.toContain(video)
+    await sql(`delete from storage.objects where name like $1`, [`%${tag}%`])
   })
 })

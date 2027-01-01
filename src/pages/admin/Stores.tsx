@@ -31,8 +31,6 @@ export interface AdminStore {
   tournaments: number
   structures: number
   designs: number
-  videos: number
-  upload_bytes: number
   clocks_total: number
   clocks_live: number
   events_30d: number
@@ -44,11 +42,6 @@ export const loadAdminStores = () => rpc<AdminStore[]>(staff(), 'admin_stores')
 export function formatWhen(ms: number | null): string {
   if (!ms) return '기록 없음'
   return new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)}KB`
-  return `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)}MB`
 }
 
 /** 발급한 계정 정보. 비밀번호는 이 창을 닫으면 다시 볼 수 없다. */

@@ -85,7 +85,7 @@ export async function makeStore(label = 'store'): Promise<TestStore> {
   return { storeId, userId, slug, user: as(userId) }
 }
 
-export async function makeUser(role: 'store_operator' | 'super_admin', storeId: string | null): Promise<string> {
+export async function makeUser(role: 'store_operator' | 'store_staff' | 'super_admin', storeId: string | null): Promise<string> {
   const id = randomUUID()
   const login = `u${id.replace(/-/g, '').slice(0, 12)}`
   await sql(`insert into auth.users (id, email) values ($1, $2)`, [id, `${login}@test.local`])

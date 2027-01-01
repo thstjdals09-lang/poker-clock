@@ -64,8 +64,8 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
     // 2. 손님은 테이블과 운영 함수에 닿지 못한다
     const open: string[] = []
     const tables = [
-      'stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'promos',
-      'store_applications', 'promo_reports', 'usage_daily', 'client_errors',
+      'stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'break_videos', 'promos',
+      'store_applications', 'promo_reports', 'usage_daily', 'client_errors', 'rate_hits',
     ]
     for (const table of tables) {
       const res = await guest.from(table).select('*').limit(1)

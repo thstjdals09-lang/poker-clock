@@ -92,15 +92,13 @@ describe.each(VIEWPORTS)('화면 크기 $name ($width x $height)', (vp) => {
     }
   })
 
-  test('손님용 멀티뷰: 4개 클락이 한 화면에 들어가고 각 칸이 겹치지 않는다', async () => {
+  test('손님용 멀티뷰(게임마다 창을 여는 화면): 고른 게임 4개가 목록으로 나오고 가로로 넘치지 않는다', async () => {
     await guest.page.setViewportSize(size)
     await guest.page.goto(appUrl(`/multi?ids=${clocks.join(',')}`))
-    await expect.poll(() => guest.page.getByTestId('multi-tile').count(), { timeout: 8000 }).toBe(4)
-    await guest.page.evaluate('document.fonts.ready')
-    await guest.page.waitForTimeout(700)
-    const report = await faces(guest.page)
-    expect(report.length).toBe(4)
-    expect(faceProblems(report)).toEqual([])
+    await expect.poll(() => guest.page.getByTestId('multi-row').count(), { timeout: 8000 }).toBe(4)
+    await guest.page.getByTestId('multi-open').waitFor()
+    // 이 화면은 목록이다. 클락은 창마다 하나씩 따로 열린다.
+    expect(await guest.page.getByTestId('clock-face').count()).toBe(0)
     expect(await overflowX(guest.page)).toBeLessThanOrEqual(1)
     await shot(guest.page, `resp-${vp.name}-multi`)
   })

@@ -77,13 +77,8 @@ const TUNES: Record<AlertKind, [number, number, number][]> = {
 
 let lastPlayed = { kind: '', at: 0 }
 
-/** 소리를 냈으면 true. 꺼져 있거나 아직 낼 수 없으면 조용히 넘어간다 (알림 띠는 그대로 보인다). */
-export function playAlertSound(kind: AlertKind): boolean {
-  if (!alertSoundWanted() || !ctx || ctx.state !== 'running') return false
-  // 한 화면에 클락이 여럿이고 함께 넘어가면(그룹 조작) 같은 소리가 겹친다: 한 번만 낸다
-  const nowMs = performance.now()
-  if (lastPlayed.kind === kind && nowMs - lastPlayed.at < 1500) return false
-  lastPlayed = { kind, at: nowMs }
+function sound(kind: AlertKind): void {
+  if (!ctx || ctx.state !== 'running') return
   try {
     const now = ctx.currentTime + 0.02
     for (const [freq, at, length] of TUNES[kind]) {
@@ -99,9 +94,31 @@ export function playAlertSound(kind: AlertKind): boolean {
       osc.stop(now + at + length + 0.05)
     }
   } catch {
-    return false
+    return
   }
   // 화면 시험과 다른 화면 요소가 알 수 있게 알린다
   window.dispatchEvent(new CustomEvent('pc:alert-sound', { detail: kind }))
-  return true
+}
+
+/** 알림 소리를 낸다. 꺼져 있거나 아직 낼 수 없으면 조용히 넘어간다 (알림 띠는 그대로 보인다). */
+export function playAlertSound(kind: AlertKind): void {
+  if (!alertSoundWanted() || !ctx || ctx.state !== 'running') return
+  // 클락 여럿이 함께 넘어가면(그룹 조작) 같은 소리가 겹친다: 한 번만 낸다
+  const nowMs = performance.now()
+  if (lastPlayed.kind === kind && nowMs - lastPlayed.at < 1500) return
+  lastPlayed = { kind, at: nowMs }
+  // 클락마다 창을 따로 띄워 둔 경우에도 같은 PC 에서는 한 번만 낸다:
+  // 브라우저의 잠금(Web Locks)을 먼저 잡은 창만 소리를 내고 1.5초 동안 쥐고 있는다. 잠금은 같은 브라우저의 모든 창·탭이 함께 쓴다.
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (!locks) {
+    sound(kind)
+    return
+  }
+  void locks
+    .request(`pc-alert-${kind}`, { ifAvailable: true }, async (lock) => {
+      if (!lock) return
+      sound(kind)
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    })
+    .catch(() => sound(kind))
 }

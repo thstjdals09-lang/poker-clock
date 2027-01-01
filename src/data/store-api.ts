@@ -3,6 +3,7 @@
 import { rpc, unwrap, userError } from '../lib/api'
 import { env } from '../lib/env'
 import { staff } from '../lib/supabase'
+import { MAX_WINDOWS, packRect, sanitizeRect } from '../lib/windows'
 
 export interface TournamentRow {
   id: string
@@ -106,11 +107,12 @@ export async function loadGroups(): Promise<GroupRow[]> {
   return unwrap(await staff().from('clock_groups').select('id, name').order('created_at')) as GroupRow[]
 }
 
-/** 멀티 클락 화면 구성: 어떤 클락을, 몇 열로, 무엇을 크게 */
+/** 멀티 클락 구성: 어떤 클락을 창으로 띄우고, 몇 열로 나눠 놓고, 창을 어디에 두었는지 */
 export interface LayoutConfig {
   ids: string[]
   cols: number
-  big: string[]
+  /** 클락 id → 저장할 때의 창 자리 [x, y, 너비, 높이]. 창을 열어 둔 채 저장한 클락만 들어 있다. */
+  pos: Record<string, [number, number, number, number]>
 }
 
 export interface LayoutRow {
@@ -120,14 +122,20 @@ export interface LayoutRow {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const idList = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === 'string' && UUID.test(x)))].slice(0, 24) : [])
+const idList = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === 'string' && UUID.test(x)))].slice(0, MAX_WINDOWS) : [])
 
 /** 저장된 값을 그대로 믿지 않고 모양을 확인해 쓴다 */
 export function sanitizeLayout(value: unknown): LayoutConfig {
   const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
   const ids = idList(v.ids)
   const cols = Number(v.cols)
-  return { ids, cols: Number.isInteger(cols) && cols >= 0 && cols <= 6 ? cols : 0, big: idList(v.big).filter((id) => ids.includes(id)) }
+  const pos: LayoutConfig['pos'] = {}
+  const saved = (typeof v.pos === 'object' && v.pos !== null ? v.pos : {}) as Record<string, unknown>
+  for (const id of ids) {
+    const rect = sanitizeRect(saved[id])
+    if (rect) pos[id] = packRect(rect)
+  }
+  return { ids, cols: Number.isInteger(cols) && cols >= 0 && cols <= 6 ? cols : 0, pos }
 }
 
 export async function loadLayouts(): Promise<LayoutRow[]> {

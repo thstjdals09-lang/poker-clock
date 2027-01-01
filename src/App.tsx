@@ -48,16 +48,15 @@ const router = createHashRouter([
         children: [
           { path: '/', element: <Lobby /> },
           { path: 's/:slug', element: <StorePage /> },
+          { path: 'multi', element: <MultiPage /> },
         ],
       },
       { path: 'c/:clockId', element: <ClockPage /> },
-      { path: 'multi', element: <MultiPage /> },
       {
         ...page(() => import('./pages/staff/StaffRoot')),
         children: [
           { path: 'store/login', ...page(() => import('./pages/staff/StoreLogin')) },
           { path: 'admin/login', ...page(() => import('./pages/staff/AdminLogin')) },
-          { path: 'store/multi', ...page(() => import('./pages/store/StoreMulti')) },
           {
             path: 'store',
             ...page(() => import('./pages/store/StoreLayout')),
@@ -67,6 +66,7 @@ const router = createHashRouter([
               { path: 'tournaments/:tournamentId', ...page(() => import('./pages/store/TournamentEdit')) },
               { path: 'clocks', ...page(() => import('./pages/store/Clocks')) },
               { path: 'clocks/:clockId', ...page(() => import('./pages/store/ClockControl')) },
+              { path: 'multi', ...page(() => import('./pages/store/StoreMulti')) },
               { path: 'structures', ...page(() => import('./pages/store/Structures')) },
               { path: 'structures/:structureId', ...page(() => import('./pages/store/StructureEdit')) },
               { path: 'tournaments/:tournamentId/design', lazy: async () => ({ Component: (await import('./pages/store/DesignEdit')).TournamentDesign }) },

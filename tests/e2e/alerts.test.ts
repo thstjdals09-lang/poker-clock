@@ -160,7 +160,7 @@ describe('알림', () => {
     await tv.page.setViewportSize({ width: 1280, height: 720 })
   })
 
-  test('조작 화면의 미리보기와 멀티 클락 화면에도 알림이 뜬다 (그룹으로 함께 넘겨도 소리는 한 번)', async () => {
+  test('조작 화면의 미리보기에도 알림이 뜬다. 클락마다 창을 띄워 두고 그룹으로 함께 넘겨도 소리는 한 번만 난다', async () => {
     const page = op.page
     await page.goto(appUrl(`/store/clocks/${clockId}`))
     await page.getByTestId('control-preview').getByTestId('clock-face').waitFor()
@@ -169,21 +169,33 @@ describe('알림', () => {
     await page.getByTestId('control-preview').locator('[data-testid="face-alert"][data-kind="break_end"]').waitFor({ timeout: 8000 })
     expect(await overflowX(page)).toBeLessThanOrEqual(0)
 
-    // 멀티 화면: 두 클락이 같은 순간에 브레이크에 들어간다 (A: 마지막 레벨 → 브레이크, B: LEVEL 2 → 브레이크)
+    // 클락 창 두 개 (같은 브라우저): 두 클락이 같은 순간에 브레이크에 들어간다 (A: 마지막 레벨 → 브레이크, B: LEVEL 2 → 브레이크)
     expect((await command('start', {}, clockB)).ok).toBe(true)
     expect((await command('next', {}, clockB)).ok).toBe(true)
-    await page.goto(appUrl(`/store/multi?ids=${clockId},${clockB}`))
-    await expect.poll(() => page.getByTestId('multi-tile').count(), { timeout: 8000 }).toBe(2)
-    await listenSounds(page)
-    await page.getByTestId('alert-sound').click()
-    await expect.poll(() => sounds(page)).toEqual(['level'])
+    const winA = await op.context.newPage()
+    const winB = await op.context.newPage()
+    for (const [w, id] of [[winA, clockId], [winB, clockB]] as const) {
+      await w.setViewportSize({ width: 683, height: 384 })
+      await w.goto(appUrl(`/c/${id}?tv=1`))
+      await w.getByTestId('clock-face').waitFor()
+      await listenSounds(w)
+    }
+    // 한 창에서 켜면 같은 브라우저의 다른 창도 켠 것으로 기억한다. 다른 창은 한 번 누르기만 하면 소리가 난다.
+    await winA.mouse.move(300, 200)
+    await winA.getByTestId('alert-sound').click()
+    await expect.poll(() => sounds(winA)).toEqual(['level'])
+    await winB.mouse.click(300, 200)
+    await expect.poll(() => winB.getByTestId('alert-sound').getAttribute('data-state')).toBe('on')
+
     const [a, b] = await Promise.all([command('prev'), command('next', {}, clockB)])
     expect([a.ok, b.ok]).toEqual([true, true])
-    await expect.poll(() => page.locator('[data-testid="face-alert"][data-kind="break_start"]').count(), { timeout: 8000 }).toBe(2)
-    expect(faceProblems(await faces(page))).toEqual([])
-    await shotAlert(page, 'alert-multi')
-    expect((await sounds(page)).filter((kind) => kind === 'break_start')).toEqual(['break_start'])
-    expect(await overflowX(page)).toBeLessThanOrEqual(0)
+    for (const w of [winA, winB]) await w.locator('[data-testid="face-alert"][data-kind="break_start"]').waitFor({ timeout: 8000 })
+    expect(faceProblems(await faces(winA))).toEqual([])
+    await shotAlert(winA, 'alert-window')
+    // 알림 띠는 창마다 뜨지만 소리는 PC 에서 한 번만 난다
+    expect([...await sounds(winA), ...await sounds(winB)].filter((kind) => kind === 'break_start')).toEqual(['break_start'])
+    await winA.close()
+    await winB.close()
   })
 
   test('화면에 오류가 없었다', () => {

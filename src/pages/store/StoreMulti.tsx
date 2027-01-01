@@ -1,24 +1,33 @@
-// 운영자용 멀티 클락: 우리 매장의 여러 클락을 한 화면에서 보고 바로 조작한다.
-// 구성(어떤 클락·몇 열·무엇을 크게)은 주소에 담겨 새로 고쳐도 유지되고, 이름을 붙여 저장해 둘 수 있다.
-import { AlertSoundButton } from '../../components/AlertSoundButton'
+// 운영자용 멀티 클락: 고른 클락마다 창을 하나씩 연다 (한 화면을 나눠 쓰지 않는다).
+// 창은 클락만 보이는 화면이라 TV·모니터로 끌어다 놓고 전체 화면으로 쓴다. 조작은 이 목록이나 조작 창에서 한다.
+// 고른 클락과 열 수는 주소에 담겨 새로 고쳐도 유지되고, 창 자리까지 이름을 붙여 저장해 둘 수 있다.
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { useMyStore } from '../../auth/AuthProvider'
-import { RequireRole } from '../../auth/RequireRole'
-import { QuickControls, useClockSend } from '../../components/ClockControls'
-import { MultiGrid, TileButton } from '../../components/MultiGrid'
-import { LiveNote, StatusBadge } from '../../components/status'
-import { Button, EmptyState, ErrorNote, Field, Input, Loading, Modal, Select, cx, useAction, useFeedback } from '../../components/ui'
-import { useClockFeed, useQuery, useStatuses } from '../../data/hooks'
-import { staffSource } from '../../data/sources'
+import { ClockRow } from '../../components/ClockRow'
+import { QuickControls } from '../../components/ClockControls'
+import { BlockedNote, WINDOW_HINT, WindowState, useClockWindows, type WindowItem } from '../../components/ClockWindows'
+import { StatusBadge } from '../../components/status'
+import { Button, Card, EmptyState, ErrorNote, Field, Input, Loading, Modal, PageHeader, Select, useAction, useFeedback } from '../../components/ui'
+import { useQuery, useStatuses } from '../../data/hooks'
 import { loadLayouts, type LayoutConfig, type LayoutRow } from '../../data/store-api'
 import { clockTitle, type ClockData } from '../../data/types'
 import { unwrap, userError } from '../../lib/api'
 import { parseIdList } from '../../lib/ids'
 import { staff } from '../../lib/supabase'
-import { useFullscreen, useIdle, useWakeLock } from '../../lib/tv'
+import { MAX_WINDOWS as MAX, controlUrl, openWindow, packRect, sanitizeRect, screenArea, viewUrl, windowName, type Rect } from '../../lib/windows'
+import { useStoreData } from './StoreLayout'
 
-const MAX = 24
+/** 창에 띄울 주소. 비공개·숨김 게임은 전용 열쇠가 있어야 클락 화면이 열린다. */
+const itemOf = (clock: ClockData): WindowItem => ({
+  id: clock.id,
+  url: viewUrl(clock.id, (!clock.is_public || clock.is_hidden === true) && clock.display_key ? clock.display_key : ''),
+})
+
+const layoutNote = (config: LayoutConfig): string => {
+  const placed = Object.keys(config.pos).length
+  return `클락 ${config.ids.length}개 · ${config.cols > 0 ? `${config.cols}열` : '자동 배치'}${placed > 0 ? ` · 창 자리 ${placed}개 기억` : ''}`
+}
 
 function Picker({ clocks, selected, onClose, onApply }: { clocks: ClockData[]; selected: string[]; onClose(): void; onApply(ids: string[]): void }) {
   const statuses = useStatuses(clocks)
@@ -27,7 +36,7 @@ function Picker({ clocks, selected, onClose, onApply }: { clocks: ClockData[]; s
   const live = clocks.filter((c) => ['running', 'break', 'paused'].includes(statuses.get(c.id) ?? '')).map((c) => c.id)
   return (
     <Modal
-      title="볼 클락 고르기"
+      title="창으로 띄울 클락 고르기"
       onClose={onClose}
       footer={<><Button onClick={onClose}>취소</Button><Button variant="primary" onClick={() => onApply(picked)} data-testid="multi-apply">적용 ({picked.length}개)</Button></>}
     >
@@ -51,7 +60,7 @@ function Picker({ clocks, selected, onClose, onApply }: { clocks: ClockData[]; s
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-ink-400">한 화면에 {MAX}개까지 볼 수 있습니다.</p>
+      <p className="mt-2 text-xs text-ink-400">창은 한 번에 {MAX}개까지 열 수 있습니다.</p>
     </Modal>
   )
 }
@@ -71,7 +80,7 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
   const save = () => run(async () => {
     const trimmed = name.trim()
     if (trimmed === '') throw userError('레이아웃 이름을 입력해 주세요.')
-    if (current.ids.length === 0) throw userError('먼저 볼 클락을 골라 주세요.')
+    if (current.ids.length === 0) throw userError('먼저 창으로 띄울 클락을 골라 주세요.')
     const same = layouts.find((l) => l.name === trimmed)
     if (same) {
       const sure = await feedback.confirm({ title: `“${trimmed}” 을(를) 지금 구성으로 바꿀까요?`, body: '같은 이름의 레이아웃이 이미 있습니다.', confirmLabel: '바꾸기' })
@@ -102,11 +111,12 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
           void save()
         }}
       >
-        <Field label="지금 구성을 저장" hint={`클락 ${current.ids.length}개 · ${current.cols > 0 ? `${current.cols}열` : '자동 배치'}`} className="min-w-0 flex-1">
+        <Field label="지금 구성을 저장" hint={layoutNote(current)} className="min-w-0 flex-1">
           <Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="예: 주말 메인 홀" name="layout_name" autoFocus />
         </Field>
         <Button type="submit" variant="primary" busy={busy} disabled={name.trim() === '' || current.ids.length === 0} className="mb-5" data-testid="layout-save">저장</Button>
       </form>
+      <p className="text-xs text-ink-400">창을 TV·모니터에 놓아 둔 채로 저장하면 창 자리도 함께 기억합니다. 불러오면 그 자리에 창이 열립니다.</p>
       <p className="mt-4 mb-1.5 text-sm font-medium text-ink-100">저장한 레이아웃</p>
       {layouts.length === 0 ? (
         <p className="text-sm text-ink-400">아직 없습니다.</p>
@@ -116,9 +126,9 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
             <li key={l.id} className="flex items-center gap-2 px-3 py-2" data-testid="layout-row">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-white">{l.name}</span>
-                <span className="block text-xs text-ink-400">클락 {l.config.ids.length}개 · {l.config.cols > 0 ? `${l.config.cols}열` : '자동 배치'}</span>
+                <span className="block text-xs text-ink-400">{layoutNote(l.config)}</span>
               </span>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => onLoad(l)}>불러오기</Button>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => onLoad(l)}>불러와서 열기</Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(l)}>삭제</Button>
             </li>
           ))}
@@ -128,32 +138,37 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
   )
 }
 
-function Screen() {
+const rectsOf = (pos: LayoutConfig['pos']): Record<string, Rect> => {
+  const out: Record<string, Rect> = {}
+  for (const [id, value] of Object.entries(pos)) {
+    const rect = sanitizeRect(value)
+    if (rect) out[id] = rect
+  }
+  return out
+}
+
+export default function StoreMulti() {
   const store = useMyStore()
   const feedback = useFeedback()
+  const { feed, send } = useStoreData()
   const [params, setParams] = useSearchParams()
   const ids = useMemo(() => parseIdList(params.get('ids'), MAX), [params])
-  const big = useMemo(() => parseIdList(params.get('big'), MAX), [params])
   const cols = Math.min(6, Math.max(0, Number(params.get('cols')) || 0))
   const [dialog, setDialog] = useState<'pick' | 'layouts' | null>(null)
-  const fullscreen = useFullscreen()
-  const idle = useIdle(3500)
-  useWakeLock(ids.length > 0)
-
-  const feed = useClockFeed(`staff-multi:${store.id}`, () => staffSource(store.id))
-  const send = useClockSend(feed)
+  // 불러온 레이아웃의 창 자리. 창을 열 때 이 자리에 놓는다.
+  const [saved, setSaved] = useState<Record<string, Rect>>({})
   const layouts = useQuery('multi-layouts', loadLayouts, { client: staff(), topic: `ops:${store.id}`, tables: ['multi_layouts'] })
 
   const shown = useMemo(() => ids.map((id) => feed.clocks.find((c) => c.id === id)).filter((c): c is ClockData => c !== undefined), [ids, feed.clocks])
+  const items = useMemo(() => shown.map(itemOf), [shown])
+  const win = useClockWindows(items, cols, saved)
   const missing = feed.status === 'ready' ? ids.length - shown.length : 0
 
-  const update = (next: Partial<LayoutConfig>) => {
+  const update = (next: { ids?: string[]; cols?: number }) => {
     const nextIds = next.ids ?? ids
-    const nextBig = (next.big ?? big).filter((id) => nextIds.includes(id))
     const nextCols = next.cols ?? cols
     const p = new URLSearchParams()
     if (nextIds.length > 0) p.set('ids', nextIds.join(','))
-    if (nextBig.length > 0) p.set('big', nextBig.join(','))
     if (nextCols > 0) p.set('cols', String(nextCols))
     setParams(p, { replace: true })
   }
@@ -167,100 +182,118 @@ function Screen() {
     update({ ids: next })
   }
 
-  /** 손님·TV 용 주소: 조작 버튼이 없는 화면. 비공개·숨김 클락은 전용 열쇠를 함께 넣는다. */
-  const copyGuestLink = async () => {
-    if (shown.length === 0) return
-    const p = new URLSearchParams()
-    p.set('ids', shown.map((c) => c.id).join(','))
-    const keep = big.filter((id) => shown.some((c) => c.id === id))
-    if (keep.length > 0) p.set('big', keep.join(','))
-    if (cols > 0) p.set('cols', String(cols))
-    const keyed = shown.filter((c) => (!c.is_public || c.is_hidden) && c.display_key)
-    if (keyed.length > 0) p.set('k', keyed.map((c) => `${c.id}:${c.display_key}`).join(','))
-    p.set('tv', '1')
-    const url = `${location.origin}${location.pathname}#/multi?${p.toString().replaceAll('%2C', ',').replaceAll('%3A', ':')}`
-    try {
-      await navigator.clipboard.writeText(url)
-      feedback.ok(keyed.length > 0 ? 'TV 용 주소를 복사했습니다. 비공개 게임의 열쇠가 들어 있으니 매장 TV 에만 쓰세요.' : 'TV 용 주소를 복사했습니다.')
-    } catch {
-      feedback.info('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.')
-    }
+  const remove = (id: string) => {
+    win.closeOne(id)
+    update({ ids: ids.filter((x) => x !== id) })
   }
 
-  const bare = fullscreen.active
-  const chromeHidden = bare && idle
-  const barButton = 'rounded-md px-2.5 py-1.5 text-sm font-medium text-ink-100 hover:bg-ink-700'
+  /** 조작 창: 메뉴 없이 조작 화면만 있는 좁은 창. 화면 오른쪽에 연다. */
+  const openControl = (clock: ClockData) => {
+    const area = screenArea()
+    const w = Math.min(560, area.w)
+    const opened = openWindow(windowName('ctl', clock.id), controlUrl(clock.id), { x: area.x + area.w - w, y: area.y, w, h: Math.min(940, area.h) })
+    if (!opened) feedback.info('브라우저가 창을 막았습니다. 주소창의 팝업 차단 표시를 눌러 이 사이트의 팝업을 허용해 주세요.')
+  }
+
+  // 지금 구성: 열려 있는 창은 지금 자리, 닫혀 있는 창은 불러온 자리
+  const current: LayoutConfig = {
+    ids,
+    cols,
+    pos: Object.fromEntries(ids.flatMap((id) => {
+      const rect = win.rectOf(id) ?? saved[id]
+      return rect ? [[id, packRect(rect)]] : []
+    })),
+  }
+
+  const load = (layout: LayoutRow) => {
+    const positions = rectsOf(layout.config.pos)
+    const list = layout.config.ids.map((id) => feed.clocks.find((c) => c.id === id)).filter((c): c is ClockData => c !== undefined)
+    update({ ids: layout.config.ids, cols: layout.config.cols })
+    setSaved(positions)
+    setDialog(null)
+    // 누른 김에 바로 연다 (브라우저는 누른 직후에만 창 열기를 허용한다)
+    void win.launch(list.map(itemOf), layout.config.cols, positions)
+    feedback.ok(`“${layout.name}” 레이아웃을 불러왔습니다.`)
+  }
+
+  if (feed.status === 'loading') return <Loading />
+  if (feed.status === 'error') return <ErrorNote message={feed.error ?? '불러오지 못했습니다.'} onRetry={() => void feed.refresh()} />
 
   return (
-    <div className={cx('fixed inset-0 flex flex-col bg-black', chromeHidden && 'cursor-hidden')}>
-      <div
-        className={cx(
-          'flex flex-wrap items-center gap-2 border-b border-ink-700 bg-ink-950 px-2 py-1.5',
-          bare && 'absolute inset-x-0 top-0 z-20 transition-opacity duration-300',
-          chromeHidden && 'pointer-events-none opacity-0',
-        )}
-      >
-        <Link to="/store/clocks" className={barButton}>‹ 클락 실행</Link>
-        <span className="text-sm font-semibold text-white">멀티 클락</span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {missing > 0 && <span className="text-xs text-amber-300">삭제·보관된 클락 {missing}개 제외</span>}
-          <LiveNote live={feed.live || feed.status !== 'ready'} error={feed.status === 'ready' ? feed.error : null} />
-          <Select value={String(cols)} onChange={(e) => update({ cols: Number(e.target.value) })} aria-label="열 수" className="h-8! w-32!">
-            <option value="0">자동 배치</option>
-            {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}열</option>)}
-          </Select>
-          <Button size="sm" onClick={() => setDialog('pick')} data-testid="multi-pick">클락 고르기</Button>
-          <Button size="sm" onClick={() => setDialog('layouts')} data-testid="multi-layouts">레이아웃</Button>
-          <Button size="sm" disabled={shown.length === 0} onClick={() => void copyGuestLink()}>TV 용 주소 복사</Button>
-          <AlertSoundButton className="rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-100 hover:bg-ink-700" />
-          {fullscreen.supported && <Button size="sm" onClick={fullscreen.toggle}>{fullscreen.active ? '전체 화면 끝내기' : '전체 화면'}</Button>}
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="멀티 클락"
+        description="클락마다 창이 하나씩 열립니다. 여러 게임이나 TABLE A · B · C 를 각각의 TV·모니터에 띄울 때 씁니다."
+        actions={
+          <>
+            <Select value={String(cols)} onChange={(e) => update({ cols: Number(e.target.value) })} aria-label="창을 나눠 놓을 열 수" className="w-32!">
+              <option value="0">자동 배치</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}열</option>)}
+            </Select>
+            <Button onClick={() => setDialog('pick')} data-testid="multi-pick">클락 고르기</Button>
+            <Button onClick={() => setDialog('layouts')} data-testid="multi-layouts">레이아웃</Button>
+          </>
+        }
+      />
 
-      <div className="min-h-0 flex-1">
-        {feed.status === 'loading' ? (
-          <Loading />
-        ) : feed.status === 'error' ? (
-          <div className="mx-auto max-w-md px-4 py-24"><ErrorNote message={feed.error ?? '불러오지 못했습니다.'} onRetry={() => void feed.refresh()} /></div>
-        ) : shown.length === 0 ? (
-          <div className="mx-auto max-w-xl px-4 py-16">
-            <EmptyState
-              title="한 화면에 볼 클락을 골라 주세요"
-              description="여러 게임이나 TABLE A · B · C 를 나란히 놓고 보면서 바로 조작할 수 있습니다."
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button variant="primary" onClick={() => setDialog('pick')}>클락 고르기</Button>
-                  {feed.clocks.length > 0 && <Button onClick={() => update({ ids: feed.clocks.slice(0, MAX).map((c) => c.id) })}>모든 클락 보기</Button>}
-                  {(layouts.data?.length ?? 0) > 0 && <Button onClick={() => setDialog('layouts')}>저장한 레이아웃</Button>}
-                </div>
-              }
-            />
+      {shown.length === 0 ? (
+        <EmptyState
+          title="창으로 띄울 클락을 골라 주세요"
+          description="고른 클락마다 창이 하나씩 열립니다. 창을 TV·모니터로 옮겨 놓고 전체 화면으로 쓰세요."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" onClick={() => setDialog('pick')}>클락 고르기</Button>
+              {feed.clocks.length > 0 && <Button onClick={() => update({ ids: feed.clocks.slice(0, MAX).map((c) => c.id) })}>모든 클락 고르기</Button>}
+              {(layouts.data?.length ?? 0) > 0 && <Button onClick={() => setDialog('layouts')}>저장한 레이아웃</Button>}
+            </div>
+          }
+        />
+      ) : (
+        <>
+          <BlockedNote count={win.blocked.length} onRetry={() => void win.launch(items, cols, saved, win.blocked)} />
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button variant="primary" onClick={() => void win.openAll()} data-testid="multi-open">창 {shown.length}개 열기</Button>
+            <Button disabled={win.openCount === 0} onClick={win.arrange}>창 나란히 놓기</Button>
+            <Button disabled={win.openCount === 0} onClick={win.closeAll} data-testid="multi-close">창 모두 닫기</Button>
+            <span className="text-sm text-ink-300" data-testid="multi-count">열린 창 {win.openCount} / {shown.length}</span>
+            {missing > 0 && <span className="text-xs text-amber-300">삭제·보관된 클락 {missing}개 제외</span>}
           </div>
-        ) : (
-          <MultiGrid
-            clocks={shown}
-            columns={cols}
-            big={big}
-            showOverlay={!chromeHidden}
-            bar={(clock) => (
-              <>
-                <div className="flex items-center gap-1">
-                  <TileButton label="앞으로 옮기기" onClick={() => move(clock.id, -1)}>‹</TileButton>
-                  <TileButton label="뒤로 옮기기" onClick={() => move(clock.id, 1)}>›</TileButton>
-                  <TileButton label={big.includes(clock.id) ? '작게' : '크게'} onClick={() => update({ big: big.includes(clock.id) ? big.filter((x) => x !== clock.id) : [...big, clock.id] })}>
-                    {big.includes(clock.id) ? '−' : '+'}
-                  </TileButton>
-                  <TileButton label="이 화면에서 숨기기" onClick={() => update({ ids: ids.filter((x) => x !== clock.id) })}>✕</TileButton>
-                  <Link to={`/store/clocks/${clock.id}`} title="조작 화면 열기" aria-label={`${clockTitle(clock)} 조작 화면 열기`} className="flex h-8 items-center rounded-md border border-ink-600 px-2.5 text-xs font-semibold text-ink-100 hover:bg-ink-700">
-                    조작 화면
-                  </Link>
-                </div>
-                <QuickControls clock={clock} send={send} />
-              </>
-            )}
-          />
-        )}
-      </div>
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-ink-700">
+              {shown.map((c, index) => {
+                const open = win.isOpen(c.id)
+                const title = clockTitle(c)
+                return (
+                  <li key={c.id} data-testid="multi-row">
+                    <ClockRow
+                      clock={c}
+                      leading={
+                        <div className="flex flex-none flex-col gap-1">
+                          <button type="button" aria-label={`${title} 앞으로 옮기기`} disabled={index === 0} onClick={() => move(c.id, -1)} className="flex size-7 items-center justify-center rounded-md border border-ink-600 text-xs text-ink-100 hover:bg-ink-700 disabled:opacity-30">▲</button>
+                          <button type="button" aria-label={`${title} 뒤로 옮기기`} disabled={index === shown.length - 1} onClick={() => move(c.id, 1)} className="flex size-7 items-center justify-center rounded-md border border-ink-600 text-xs text-ink-100 hover:bg-ink-700 disabled:opacity-30">▼</button>
+                        </div>
+                      }
+                      trailing={
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <WindowState open={open} />
+                          <QuickControls clock={c} send={send} />
+                          <Button size="sm" variant={open ? 'secondary' : 'primary'} onClick={() => void win.openOne(c.id)} data-testid="window-open">{open ? '창 앞으로' : '창 열기'}</Button>
+                          {open && <Button size="sm" onClick={() => win.closeOne(c.id)} data-testid="window-close">창 닫기</Button>}
+                          <Button size="sm" onClick={() => openControl(c)} data-testid="window-control">조작 창</Button>
+                          <Button size="sm" variant="ghost" aria-label={`${title} 목록에서 빼기`} title="목록에서 빼기" onClick={() => remove(c.id)}>✕</Button>
+                        </div>
+                      }
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+          <p className="mt-3 text-xs text-ink-400">
+            {WINDOW_HINT} 창을 다른 모니터에 놓아 둔 자리는 “레이아웃”에 저장해 두면 다음에 그대로 열립니다 (브라우저가 창 관리 허락을 물으면 허용해 주세요).
+          </p>
+        </>
+      )}
 
       {dialog === 'pick' && (
         <Picker
@@ -268,33 +301,15 @@ function Screen() {
           selected={ids}
           onClose={() => setDialog(null)}
           onApply={(next) => {
-            // 이미 보던 것의 순서는 유지하고, 새로 고른 것은 뒤에 붙인다
+            // 이미 고른 것의 순서는 유지하고, 새로 고른 것은 뒤에 붙인다
             update({ ids: [...ids.filter((id) => next.includes(id)), ...next.filter((id) => !ids.includes(id))] })
             setDialog(null)
           }}
         />
       )}
       {dialog === 'layouts' && (
-        <Layouts
-          layouts={layouts.data ?? []}
-          current={{ ids, cols, big }}
-          onClose={() => setDialog(null)}
-          onLoad={(layout) => {
-            update(layout.config)
-            setDialog(null)
-            feedback.ok(`“${layout.name}” 레이아웃을 불러왔습니다.`)
-          }}
-          onChanged={() => layouts.reload()}
-        />
+        <Layouts layouts={layouts.data ?? []} current={current} onClose={() => setDialog(null)} onLoad={load} onChanged={() => layouts.reload()} />
       )}
     </div>
-  )
-}
-
-export default function StoreMulti() {
-  return (
-    <RequireRole role="store_operator">
-      <Screen />
-    </RequireRole>
   )
 }

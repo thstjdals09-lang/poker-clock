@@ -1,6 +1,6 @@
 // 매장 운영 화면의 틀: 메뉴와, 모든 메뉴가 함께 쓰는 "우리 매장 클락" 실시간 목록.
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useSearchParams } from 'react-router'
 import { useAuth, useMyStore } from '../../auth/AuthProvider'
 import { RequireRole } from '../../auth/RequireRole'
 import { LiveNote } from '../../components/status'
@@ -44,6 +44,9 @@ function Shell({ children }: { children: ReactNode }) {
   const send = useClockSend(feed)
 
   const value = useMemo(() => ({ feed, send }), [feed, send])
+  // 조작 창(멀티 클락에서 따로 연 좁은 창)에는 메뉴 없이 내용만 보여 준다
+  const [params] = useSearchParams()
+  const windowed = params.get('win') === '1'
 
   const item = ({ isActive }: { isActive: boolean }) =>
     cx(
@@ -53,8 +56,8 @@ function Shell({ children }: { children: ReactNode }) {
 
   return (
     <StoreDataContext.Provider value={value}>
-      <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
-        <aside className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900 lg:h-dvh lg:border-r lg:border-b-0">
+      <div className={cx('min-h-dvh', !windowed && 'lg:grid lg:grid-cols-[232px_1fr]')}>
+        {!windowed && <aside className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900 lg:h-dvh lg:border-r lg:border-b-0">
           <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:pb-4">
             <div className="min-w-0">
               <p className="truncate text-base font-bold text-white" data-testid="store-name">{store.name}</p>
@@ -68,7 +71,7 @@ function Shell({ children }: { children: ReactNode }) {
           <nav className="flex gap-1 overflow-x-auto px-3 pb-2 lg:flex-col lg:overflow-visible" aria-label="매장 메뉴">
             {MENU.map((m) => <NavLink key={m.to} to={m.to} end={m.end} className={item}>{m.label}</NavLink>)}
           </nav>
-        </aside>
+        </aside>}
         <main className="min-w-0 px-4 py-5 sm:px-6">
           <div className="mx-auto max-w-6xl">
             {!store.is_listed && (

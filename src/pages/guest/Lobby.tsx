@@ -8,6 +8,7 @@ import { useClockFeed, useStatuses } from '../../data/hooks'
 import { lobbySource } from '../../data/sources'
 import type { ClockData, PublicStore } from '../../data/types'
 import { assetUrl } from '../../lib/supabase'
+import { MAX_WINDOWS, openTiled, viewUrl } from '../../lib/windows'
 
 type StatusFilter = 'all' | 'live' | 'running' | 'break' | 'scheduled'
 
@@ -18,7 +19,7 @@ const FILTERS: { id: StatusFilter; label: string }[] = [
   { id: 'scheduled', label: '예정' },
 ]
 
-const MAX_MULTI = 12
+const MAX_MULTI = MAX_WINDOWS
 
 export function StoreLogo({ store, className }: { store: Pick<PublicStore, 'name' | 'logo_path'>; className?: string }) {
   const url = assetUrl('images', store.logo_path)
@@ -129,13 +130,23 @@ export default function Lobby() {
             setPicked([])
           }}
         >
-          {picking ? '선택 취소' : '여러 게임 한 화면에 보기'}
+          {picking ? '선택 취소' : '여러 게임을 창으로 띄우기'}
         </Button>
         {picking && (
           <>
-            <span className="text-sm text-ink-300">볼 게임을 고르세요 ({picked.length}/{MAX_MULTI})</span>
-            <Button size="sm" variant="primary" disabled={picked.length === 0} onClick={() => navigate(`/multi?ids=${picked.join(',')}`)}>
-              선택한 {picked.length}개 보기
+            <span className="text-sm text-ink-300">게임마다 창이 하나씩 열립니다. 고르세요 ({picked.length}/{MAX_MULTI})</span>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={picked.length === 0}
+              data-testid="lobby-open-windows"
+              onClick={() => {
+                // 누른 김에 바로 창을 열고, 열린 창을 관리하는 화면으로 간다. 브라우저가 막은 창은 그 화면에서 안내한다.
+                const blocked = openTiled(picked.map((id) => ({ id, url: viewUrl(id) })))
+                void navigate(`/multi?ids=${picked.join(',')}`, { state: { blocked } })
+              }}
+            >
+              선택한 {picked.length}개 창으로 열기
             </Button>
           </>
         )}

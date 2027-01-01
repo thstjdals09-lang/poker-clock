@@ -4,3 +4,7 @@ project_id = "poker-clock"
 # 계정 발급 함수: 로그인한 요청만 받고, 함수 안에서 최고 관리자인지 다시 확인한다.
 [functions.admin-users]
 verify_jwt = true
+
+# 계정은 최고 관리자만 발급한다. 누구나 가입하는 길은 닫아 둔다.
+[auth]
+enable_signup = false

@@ -141,7 +141,7 @@ describe('레지 마감', () => {
     await expect.poll(() => regClosed(tv.page), { timeout: 8000 }).toBe('1')
   })
 
-  test('손님 목록과 멀티 화면의 작은 칸에도 나온다', async () => {
+  test('손님 목록과 창 여는 화면(멀티뷰)의 줄에도 나온다', async () => {
     const list = await newPage(browser, { width: 1280, height: 800 })
     try {
       await list.page.goto(appUrl('/'))
@@ -155,14 +155,13 @@ describe('레지 마감', () => {
       await expect.poll(() => row.innerText(), { timeout: 8000 }).toMatch(/레지 마감까지 (19:5\d|20:00)/)
       await shot(list.page, 'reg-list')
 
-      // 멀티 화면: 클락이 둘 이상이면 작은 칸이 되고, 아랫줄 대신 한 줄로 나온다
+      // 창으로 띄우는 화면(멀티뷰)의 목록 줄에도 나온다
       const second = await rpc<string>(store.c, 'add_clock', { p_tournament_id: tournamentId, p_label: 'TABLE B' })
       await list.page.goto(appUrl(`/multi?ids=${clockId},${second}`))
-      const tile = (label: string) => list.page.getByTestId('multi-tile').filter({ hasText: label })
-      await tile('TABLE B').waitFor({ timeout: 8000 })
-      await expect.poll(() => tile('TABLE A').getByTestId('face-reg').innerText(), { timeout: 8000 }).toMatch(/^레지 마감까지 19:\d\d$/)
-      expect(await tile('TABLE B').getByTestId('face-reg').innerText(), '시작 전 클락').toBe('레지 마감까지 20:00')
-      expect(faceProblems(await faces(list.page))).toEqual([])
+      const line = (label: string) => list.page.getByTestId('multi-row').filter({ hasText: label })
+      await line('TABLE B').waitFor({ timeout: 8000 })
+      await expect.poll(() => line('TABLE A').innerText(), { timeout: 8000 }).toMatch(/레지 마감까지 (19:\d\d|20:00)/)
+      expect(await line('TABLE B').innerText(), '시작 전 클락').toMatch(/레지 LEVEL \d+ 까지/)
       await shot(list.page, 'reg-multi')
       expect(list.errors).toEqual([])
     } finally {

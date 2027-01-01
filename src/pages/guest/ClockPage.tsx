@@ -12,7 +12,7 @@ import { Loading, cx } from '../../components/ui'
 import { pickBreakVideo, sanitizeBreakVideo } from '../../data/break-video'
 import { useClockFeed, useClockView } from '../../data/hooks'
 import { clocksSource } from '../../data/sources'
-import type { ClockData } from '../../data/types'
+import { clockTitle, type ClockData } from '../../data/types'
 import { isUuid } from '../../lib/ids'
 import { useFullscreen, useIdle, useWakeLock } from '../../lib/tv'
 
@@ -76,6 +76,16 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
   // TV·전체 화면에서는 클락만 보인다. 그 밖에는 돌아가기 줄을 클락 위에 따로 둔다 (클락을 가리지 않게).
   const bare = tv || fullscreen.active
   const canPlay = bv.video !== null && !bv.playing
+
+  // 창으로 여러 개 띄웠을 때 작업 표시줄에서 어느 게임인지 알 수 있게 창 제목을 게임 이름으로 바꾼다
+  const title = `${clockTitle(clock)} · ${clock.store.name}`
+  useEffect(() => {
+    const before = document.title
+    document.title = title
+    return () => {
+      document.title = before
+    }
+  }, [title])
 
   return (
     <Frame

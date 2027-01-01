@@ -9,6 +9,10 @@ import '@fontsource/orbitron/latin-700.css'
 import '@fontsource/playfair-display/latin-700.css'
 import './index.css'
 import App from './App'
+import { startWindowPresence } from './lib/windows'
+
+// 클락 창으로 열린 창이면, 연 쪽 화면이 알아볼 수 있게 자기 이름과 자리를 알린다
+startWindowPresence()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

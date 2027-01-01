@@ -1,15 +1,17 @@
 // 손님: 매장 한 곳의 토너먼트 현황.
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { LiveNote } from '../../components/status'
 import { Button, EmptyState, ErrorNote, Loading } from '../../components/ui'
 import { useClockFeed } from '../../data/hooks'
 import { storeSource } from '../../data/sources'
+import { MAX_WINDOWS, openTiled, viewUrl } from '../../lib/windows'
 import { StoreLogo } from './Lobby'
 
 export default function StorePage() {
   const { slug = '' } = useParams()
   const feed = useClockFeed(`store:${slug}`, () => storeSource(slug.toLowerCase()))
+  const navigate = useNavigate()
 
   if (feed.status === 'loading') return <Loading label="매장 현황을 불러오는 중" />
   if (feed.status === 'error') return <ErrorNote message={feed.error ?? '불러오지 못했습니다.'} onRetry={() => void feed.refresh()} />
@@ -38,9 +40,17 @@ export default function StorePage() {
         <div className="flex flex-col items-end gap-2">
           <LiveNote live={feed.live} error={feed.error} />
           {feed.clocks.length > 1 && (
-            <Link to={`/multi?ids=${feed.clocks.slice(0, 12).map((c) => c.id).join(',')}`}>
-              <Button size="sm">이 매장 게임 한 화면에 보기</Button>
-            </Link>
+            <Button
+              size="sm"
+              data-testid="store-open-windows"
+              onClick={() => {
+                const ids = feed.clocks.slice(0, MAX_WINDOWS).map((c) => c.id)
+                const blocked = openTiled(ids.map((id) => ({ id, url: viewUrl(id) })))
+                void navigate(`/multi?ids=${ids.join(',')}`, { state: { blocked } })
+              }}
+            >
+              이 매장 게임을 창으로 띄우기
+            </Button>
           )}
         </div>
       </header>

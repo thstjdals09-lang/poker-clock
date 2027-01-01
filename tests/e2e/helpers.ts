@@ -9,7 +9,9 @@ mkdirSync(shotsDir, { recursive: true })
 
 /** 설치돼 있는 크롬을 화면 없이 띄운다 (내려받는 브라우저 없음) */
 export function launch(): Promise<Browser> {
-  return chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu', '--mute-audio'] })
+  // CI(리눅스 러너)에서는 크롬의 샌드박스를 쓸 수 없는 경우가 있어 끈다. 여는 것은 이 저장소의 화면뿐이다.
+  const args = ['--disable-gpu', '--mute-audio', ...(process.env.CI ? ['--no-sandbox'] : [])]
+  return chromium.launch({ channel: 'chrome', headless: true, args })
 }
 
 export const appUrl = (path: string) => `${stack().url}/#${path}`

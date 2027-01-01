@@ -5,6 +5,7 @@
 - 계획과 설계: [docs/PLAN.md](docs/PLAN.md)
 - 진행 상황: [docs/PROGRESS.md](docs/PROGRESS.md)
 - 시험 방법: [docs/TESTING.md](docs/TESTING.md)
+- 배포 방법: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## 화면
 
@@ -23,6 +24,7 @@ npm run stack     # 로컬 서버(임시 DB) + 예시 매장. 접속 정보를 .
 npm run dev       # 다른 터미널에서 화면 개발 서버
 npm test          # 단위 → DB → API 시험
 npm run test:e2e  # 설치된 크롬으로 화면 시험
+npm run test:load # 손님 화면 200개 동시 접속 시험
 ```
 
 Docker 나 Supabase 계정 없이 위 명령이 모두 돈다.
@@ -34,6 +36,6 @@ Docker 나 Supabase 계정 없이 위 명령이 모두 돈다.
 - `VITE_SUPABASE_URL` — Supabase 프로젝트 주소
 - `VITE_SUPABASE_ANON_KEY` — 공개용 열쇠(anon). 서비스 열쇠(service_role)는 화면 코드에 넣지 않는다
 
-DB 정의는 `supabase/migrations/`, 계정 발급 함수는 `supabase/functions/admin-users/` 에 있다.
+DB 정의는 `supabase/migrations/`, 계정 발급 함수는 `supabase/functions/admin-users/` 에 있다. 올리는 순서와 올린 뒤 확인(`npm run verify:remote`)은 [docs/DEPLOY.md](docs/DEPLOY.md).
 
 구성: React + TypeScript + Vite + Tailwind (화면), Supabase (Postgres·Auth·Realtime·Storage).

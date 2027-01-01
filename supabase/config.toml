@@ -1,0 +1,6 @@
+# Supabase CLI 설정. 실제 프로젝트에 올리는 순서는 docs/DEPLOY.md.
+project_id = "poker-clock"
+
+# 계정 발급 함수: 로그인한 요청만 받고, 함수 안에서 최고 관리자인지 다시 확인한다.
+[functions.admin-users]
+verify_jwt = true

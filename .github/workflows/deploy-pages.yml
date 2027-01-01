@@ -1,0 +1,66 @@
+# 화면을 GitHub Pages 에 올린다. 직접 실행할 때만 돈다 (Actions → Deploy → Run workflow).
+# 준비: 저장소 Settings → Pages → Source 를 "GitHub Actions" 로, Settings → Secrets and variables → Actions → Variables 에
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 를 넣는다. 둘 다 공개해도 되는 값이다 (서비스 열쇠는 넣지 않는다).
+# 무료 계정에서는 저장소가 공개여야 Pages 를 쓸 수 있다. 자세한 것은 docs/DEPLOY.md.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - name: 설정 확인
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "저장소 변수 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 를 먼저 넣어 주세요." && exit 1
+          fi
+      - run: npm ci
+      - name: 빌드
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_LOGIN_EMAIL_DOMAIN: ${{ vars.VITE_LOGIN_EMAIL_DOMAIN }}
+        run: npm run build
+      - name: 서비스 열쇠가 섞이지 않았는지 확인
+        run: |
+          if grep -rIl "service_role" dist; then
+            echo "화면 묶음에 service_role 이 들어 있습니다" && exit 1
+          fi
+      - name: 서버 설정 확인
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: npm run verify:remote
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

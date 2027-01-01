@@ -191,6 +191,47 @@ describe('운영자용 멀티 클락', () => {
     await expect.poll(() => tileState(guest.page, 'TABLE C'), { timeout: 6000 }).toBe('paused')
   })
 
+  test('방송용 화면(클락 하나, ?tv=1): 메뉴 없이 화면을 채우고, 가만히 두면 커서와 버튼이 숨고, 전체 화면으로 바꿀 수 있다', async () => {
+    const page = guest.page
+    const cursor = () => page.evaluate(`getComputedStyle(document.querySelector('[data-testid="clock-face"]')).cursor`)
+    const isFullscreen = () => page.evaluate('document.fullscreenElement !== null')
+    for (const size of [{ width: 1920, height: 1080 }, { width: 3840, height: 2160 }]) {
+      await page.setViewportSize(size)
+      await page.goto(appUrl(`/c/${clock.A}?tv=1`))
+      const face = page.getByTestId('clock-face')
+      await face.waitFor({ timeout: 8000 })
+      // 메뉴·머리줄·조작 버튼 없이 클락만 화면 전체를 쓴다 (16:9)
+      expect(await page.locator('header, nav, a[href]').count(), `${size.width} 메뉴`).toBe(0)
+      expect(await page.locator('[data-testid^="cmd-"]').count()).toBe(0)
+      const box = (await face.boundingBox())!
+      expect(box.width, `${size.width} 너비`).toBeGreaterThanOrEqual(size.width - 2)
+      expect(box.height, `${size.width} 높이`).toBeGreaterThanOrEqual(size.height - 2)
+      expect(faceProblems(await faces(page)), `${size.width}`).toEqual([])
+    }
+    await page.setViewportSize({ width: 1920, height: 1080 })
+
+    // 마우스를 움직이면 버튼이 보이고, 가만히 두면 커서와 함께 사라진다
+    await page.mouse.move(400, 400)
+    await page.mouse.move(420, 410)
+    const button = page.getByRole('button', { name: '전체 화면', exact: true })
+    await button.waitFor()
+    const shown = () => button.evaluate((el: any) => getComputedStyle(el.parentElement).opacity)
+    await expect.poll(shown, { timeout: 3000 }).toBe('1')
+    expect(await cursor()).not.toBe('none')
+    await expect.poll(cursor, { timeout: 6000, message: '가만히 두면 커서가 숨는다' }).toBe('none')
+    await expect.poll(shown, { timeout: 3000 }).toBe('0')
+    await shot(page, 'tv-idle')
+
+    // 다시 움직여 전체 화면으로 바꿨다가 돌아온다
+    await page.mouse.move(600, 500)
+    await expect.poll(cursor, { timeout: 3000 }).not.toBe('none')
+    await button.click()
+    await expect.poll(isFullscreen, { timeout: 5000, message: '전체 화면이 된다' }).toBe(true)
+    await page.mouse.move(640, 520)
+    await page.getByRole('button', { name: '전체 화면 끝내기' }).click()
+    await expect.poll(isFullscreen, { timeout: 5000 }).toBe(false)
+  })
+
   test('휴대폰·태블릿 폭에서도 멀티 클락 화면이 넘치지 않고, 화면 오류가 없었다', async () => {
     for (const size of [{ width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }]) {
       await op.page.setViewportSize(size)

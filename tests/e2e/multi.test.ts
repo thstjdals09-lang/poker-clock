@@ -1,4 +1,4 @@
-// 멀티 클락: 그룹 동시 조작, 클락마다 창 하나씩 열기(운영자·손님), 창 자리 레이아웃 저장, 조작 창, 방송용 화면.
+// 멀티 클락: 그룹 동시 조작, 클락마다 창 하나씩 열기(운영자), 창 자리 레이아웃 저장, 조작 창, 방송용 화면. 손님 화면에는 멀티뷰가 없다.
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { adminClient, makeStore, rpc, type ApiStore } from '../api/helpers.ts'
@@ -364,72 +364,50 @@ describe('운영자용 멀티 클락: 클락마다 창 하나', () => {
   })
 })
 
-describe('손님 멀티뷰: 게임마다 창 하나', () => {
-  test('목록에서 고른 게임이 창으로 하나씩 열리고, 창에는 운영 버튼이 없다', async () => {
+describe('손님 화면에는 멀티뷰가 없다', () => {
+  test('창으로 띄우는 메뉴·버튼이 없고, 예전 멀티뷰 주소는 첫 화면으로 간다', async () => {
     const page = guest.page
     await page.goto(appUrl('/'))
-    await page.getByRole('button', { name: '여러 게임을 창으로 띄우기' }).click()
-    for (const label of ['TABLE A', 'TABLE B']) await page.getByLabel(`GROUP EVENT ${label} 선택`).check()
-    await page.getByTestId('lobby-open-windows').click()
-    await expectWindows(guest.context, 2)
+    await page.getByTestId('store-card').filter({ hasText: 'multi 매장' }).getByTestId('clock-row').first().waitFor({ timeout: 8000 })
+    expect(await page.getByText(/멀티뷰|창으로 띄우기|창으로 열기/).count()).toBe(0)
+    expect(await page.locator('[data-testid="lobby-open-windows"], [data-testid="store-open-windows"], [data-testid="multi-open"], input[type="checkbox"]').count()).toBe(0)
+    expect(await page.locator('nav[aria-label="메뉴"] a').allInnerTexts()).toEqual(['전체 매장'])
 
-    // 열린 창을 관리하는 화면으로 넘어와 있다
-    await expect.poll(() => page.url(), { timeout: 5000 }).toContain('#/multi?ids=')
-    await expect.poll(() => page.getByTestId('multi-row').count(), { timeout: 8000 }).toBe(2)
-    await expectCounter(page, '열린 창 2 / 2')
-    expect(await page.getByTestId('clock-face').count(), '이 화면에는 클락 화면이 없다').toBe(0)
-    // 손님 화면의 틀(머리줄·메뉴) 안에 있다
-    expect(await page.locator('nav[aria-label="메뉴"]').count()).toBe(1)
+    await page.goto(appUrl(`/s/${store.slug}`))
+    await page.getByTestId('store-games').getByTestId('clock-row').first().waitFor({ timeout: 8000 })
+    expect(await page.getByText(/멀티뷰|창으로 띄우기|창으로 열기/).count()).toBe(0)
+    expect(await page.getByTestId('store-games').getByTestId('clock-row').count(), '공개 게임 3개만').toBe(3)
+    expect(await page.getByTestId('store-games').innerText()).not.toContain('STAFF ONLY')
+
+    await page.goto(appUrl(`/multi?ids=${clock.A},${clock.B}`))
+    await page.getByTestId('lobby-summary').waitFor({ timeout: 8000 })
+    expect(page.url().endsWith('#/')).toBe(true)
+    expect(await page.getByTestId('multi-row').count()).toBe(0)
+    // 손님 화면에서 창이 열린 적이 없다
+    expect(viewPages(guest.context).length).toBe(0)
+    // 손님이 받는 화면 묶음에 운영 버튼은 없다
     expect(await page.locator('[data-testid="quick-start"], [data-testid^="cmd-"], [data-testid="window-control"]').count()).toBe(0)
-    expect(await page.getByRole('button', { name: /일시정지|재개|다음 레벨|^시작$/ }).count()).toBe(0)
-
-    for (const id of [clock.A, clock.B]) {
-      const w = viewPage(guest.context, id)!
-      await w.getByTestId('clock-face').waitFor({ timeout: 8000 })
-      expect(await w.getByTestId('clock-face').count()).toBe(1)
-      expect(await w.locator('header, nav, a[href], [data-testid^="cmd-"], [data-testid="quick-start"]').count()).toBe(0)
-    }
-    // 두 창이 화면을 좌우로 나눠 쓴다
-    expect(near(await geometry(viewPage(guest.context, clock.A)!), [0, 0, 683, 768])).toBe(true)
-    expect(near(await geometry(viewPage(guest.context, clock.B)!), [683, 0, 683, 768])).toBe(true)
-    await shot(page, 'multi-guest-windows')
-
-    // 운영자가 일시정지하면 손님 창에도 바로 반영된다
-    const a = viewPage(guest.context, clock.A)!
-    const was = await faceState(a)
-    expect((await rpc(store.c, 'clock_command', { p_clock_id: clock.A, p_cmd: was === 'running' ? 'pause' : 'resume' })).ok).toBe(true)
-    await expect.poll(() => faceState(a), { timeout: 6000 }).toBe(was === 'running' ? 'paused' : 'running')
-
-    await page.getByTestId('multi-close').click()
-    await expectWindows(guest.context, 0)
   })
 
-  test('매장 화면의 “창으로 띄우기”는 그 매장의 공개 게임만 연다. 비공개 게임은 열쇠가 있어야 창이 열린다', async () => {
+  test('비공개 게임은 주소를 알아도 열쇠가 있어야 보이고, 보여도 조작 버튼은 없다', async () => {
     const page = guest.page
-    await page.goto(appUrl(`/s/${store.slug}`))
-    await page.getByTestId('store-open-windows').click()
-    await expectWindows(guest.context, 3)
-    expect(viewPage(guest.context, clock.SIDE), '비공개 게임은 열리지 않는다').toBeUndefined()
-    await expect.poll(() => page.getByTestId('multi-row').count(), { timeout: 8000 }).toBe(3)
-    await page.getByTestId('multi-close').click()
-    await expectWindows(guest.context, 0)
+    await page.goto(appUrl(`/c/${clock.SIDE}`))
+    await page.getByText('볼 수 없는 클락입니다').waitFor({ timeout: 8000 })
+    await page.goto(appUrl(`/c/${clock.SIDE}?k=${'0'.repeat(sideKey.length)}`))
+    await page.getByText('볼 수 없는 클락입니다').waitFor({ timeout: 8000 })
 
-    // 열쇠 없이 비공개 게임을 고른 주소
-    await page.goto(appUrl(`/multi?ids=${clock.SIDE}`))
-    await page.getByText('볼 수 있는 게임이 없습니다').waitFor({ timeout: 8000 })
-    expect(await page.getByTestId('multi-open').count()).toBe(0)
+    // 매장이 TV 에 띄울 때 쓰는 열쇠가 있으면 보인다
+    await page.goto(appUrl(`/c/${clock.SIDE}?tv=1&k=${sideKey}`))
+    await page.getByTestId('clock-face').waitFor({ timeout: 8000 })
+    expect(await page.getByTestId('face-title').innerText()).toContain('STAFF ONLY')
+    expect(await page.locator('[data-testid^="cmd-"], [data-testid="quick-start"]').count()).toBe(0)
 
-    // 매장이 알려 준 열쇠가 있으면 창이 열리고, 그 창에도 조작 버튼은 없다
-    await page.goto(appUrl(`/multi?ids=${clock.SIDE}&k=${clock.SIDE}:${sideKey}`))
-    await expect.poll(() => page.getByTestId('multi-row').count(), { timeout: 8000 }).toBe(1)
-    await page.getByTestId('multi-open').click()
-    await expectWindows(guest.context, 1)
-    const w = viewPage(guest.context, clock.SIDE)!
-    await w.getByTestId('clock-face').waitFor({ timeout: 8000 })
-    expect(await w.getByTestId('face-title').innerText()).toContain('STAFF ONLY')
-    expect(await w.locator('[data-testid^="cmd-"], [data-testid="quick-start"]').count()).toBe(0)
-    await page.getByTestId('multi-close').click()
-    await expectWindows(guest.context, 0)
+    // 운영자가 조작하면 손님이 보는 클락에도 바로 반영된다
+    await page.goto(appUrl(`/c/${clock.A}`))
+    await page.getByTestId('clock-face').waitFor({ timeout: 8000 })
+    const was = await faceState(page)
+    expect((await rpc(store.c, 'clock_command', { p_clock_id: clock.A, p_cmd: was === 'running' ? 'pause' : 'resume' })).ok).toBe(true)
+    await expect.poll(() => faceState(page), { timeout: 6000 }).toBe(was === 'running' ? 'paused' : 'running')
   })
 })
 
@@ -495,16 +473,14 @@ describe('창 하나의 화면', () => {
   })
 
   test('휴대폰·태블릿 폭에서도 창을 여는 화면이 넘치지 않고, 화면 오류가 없었다', async () => {
-    await op.page.goto(appUrl(`/store/multi?ids=${Object.values(clock).join(',')}`))
-    await guest.page.goto(appUrl(`/multi?ids=${clock.A},${clock.B},${clock.C}`))
+    const page = op.page
+    await page.goto(appUrl(`/store/multi?ids=${Object.values(clock).join(',')}`))
     for (const size of [{ width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }]) {
-      for (const [name, page, rows] of [['store', op.page, 4], ['guest', guest.page, 3]] as const) {
-        await page.setViewportSize(size)
-        await expect.poll(() => page.getByTestId('multi-row').count(), { timeout: 8000 }).toBe(rows)
-        await page.waitForTimeout(300)
-        expect(await overflowX(page), `${name} ${size.width}`).toBeLessThanOrEqual(1)
-        await shot(page, `multi-${name}-${size.width}`)
-      }
+      await page.setViewportSize(size)
+      await expect.poll(() => page.getByTestId('multi-row').count(), { timeout: 8000 }).toBe(4)
+      await page.waitForTimeout(300)
+      expect(await overflowX(page), `store ${size.width}`).toBeLessThanOrEqual(1)
+      await shot(page, `multi-store-${size.width}`)
     }
     expect(op.errors).toEqual([])
     expect(guest.errors).toEqual([])

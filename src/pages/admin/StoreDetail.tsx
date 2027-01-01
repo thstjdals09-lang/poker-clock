@@ -2,11 +2,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Badge, Button, Card, ErrorNote, Field, Input, Loading, Modal, PageHeader, Textarea, Toggle, useAction, useFeedback } from '../../components/ui'
+import { PromoPoster, PromoViewer } from '../../components/Promo'
 import { useQuery } from '../../data/hooks'
+import { periodLabel, promoState, seoulDate } from '../../data/promos'
+import { loadPromosOf, type PromoRow } from '../../data/store-api'
 import { adminUsers, generatePassword } from '../../lib/admin-api'
 import { rpc, userError } from '../../lib/api'
 import { LOGIN_ID_PATTERN, PASSWORD_MIN_LENGTH, STORE_SLUG_PATTERN, normalizeLoginId } from '../../lib/login-id'
+import { serverNow } from '../../lib/server-time'
 import { staff } from '../../lib/supabase'
+import { PROMO_STATE } from '../store/Promos'
 import { IssuedAccount, formatBytes, formatWhen, loadAdminStores, type AdminAccount, type AdminStore } from './Stores'
 
 function AccountDialog({ storeId, account, onClose, onDone }: {
@@ -54,6 +59,58 @@ function AccountDialog({ storeId, account, onClose, onDone }: {
         </Field>
       </div>
     </Modal>
+  )
+}
+
+/** 이 매장이 올린 홍보물. 부적절한 것은 내릴 수 있다 (매장은 내려진 것을 되살릴 수 없다). */
+function PromoModeration({ storeId }: { storeId: string }) {
+  const feedback = useFeedback()
+  const q = useQuery(`admin-promos:${storeId}`, () => loadPromosOf(storeId))
+  const [preview, setPreview] = useState<PromoRow | null>(null)
+  const [run, busy] = useAction()
+  const today = seoulDate(serverNow())
+  const rows = q.data ?? []
+
+  const setBlocked = (p: PromoRow, blocked: boolean) => run(async () => {
+    await rpc(staff(), 'admin_set_promo_blocked', { p_id: p.id, p_blocked: blocked })
+    await q.reload()
+    feedback.ok(blocked ? '홍보물을 내렸습니다. 손님 화면에서 사라집니다.' : '홍보물을 다시 올렸습니다.')
+  })
+
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-base font-bold text-white">홍보물 <span className="ml-1 font-num text-sm font-normal text-ink-300">{rows.length}</span></h2>
+        <button type="button" className="text-sm text-ink-300 underline underline-offset-2 hover:text-white" onClick={() => void q.reload()}>새로 고침</button>
+      </div>
+      {q.error && !q.data ? <ErrorNote message={q.error} onRetry={() => void q.reload()} /> : !q.data ? <Loading /> : rows.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-ink-600 px-4 py-6 text-center text-sm text-ink-400">이 매장이 올린 홍보물이 없습니다.</p>
+      ) : (
+        <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
+          {rows.map((p) => {
+            const meta = PROMO_STATE[promoState(p, today)]
+            return (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="admin-promo-row">
+                <div className="w-12 flex-none"><PromoPoster promo={p} onOpen={() => setPreview(p)} className="rounded-md" /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-white">{p.title}</p>
+                  <p className="truncate text-xs text-ink-300">{periodLabel(p) || '기간 제한 없음'}{p.link_url ? ` · ${p.link_url}` : ''}</p>
+                </div>
+                <Badge tone={meta.tone}>{meta.label}</Badge>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => setPreview(p)}>보기</Button>
+                  {p.is_blocked
+                    ? <Button size="sm" disabled={busy} onClick={() => void setBlocked(p, false)}>다시 올리기</Button>
+                    : <Button size="sm" variant="danger" disabled={busy} onClick={() => void setBlocked(p, true)}>내리기</Button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-ink-400">내린 홍보물은 손님 화면에 보이지 않고, 매장 화면에는 “관리자가 내림”으로 표시됩니다.</p>
+      {preview && <PromoViewer promo={preview} onClose={() => setPreview(null)} />}
+    </Card>
   )
 }
 
@@ -223,6 +280,8 @@ export default function StoreDetail() {
           </ul>
         )}
       </Card>
+
+      <PromoModeration storeId={store.id} />
 
       <Card className="p-5">
         <h2 className="mb-3 text-base font-bold text-white">이용 현황</h2>

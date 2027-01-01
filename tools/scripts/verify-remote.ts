@@ -51,14 +51,19 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
     const lobby = await guest.rpc('public_lobby')
     const shaped = !lobby.error && Array.isArray(lobby.data?.stores) && Array.isArray(lobby.data?.clocks)
     add('전체 목록', shaped, shaped ? `매장 ${lobby.data.stores.length}곳, 클락 ${lobby.data.clocks.length}개` : `public_lobby 실패: ${lobby.error?.message ?? '모양이 다름'}`)
+    // 화면이 DB 보다 먼저 올라가면 손님 화면에 홍보물과 매장 안내가 비어 보인다. DB 를 먼저 올렸는지 여기서 막는다.
+    if (shaped) {
+      const hasPromos = Array.isArray(lobby.data?.promos)
+      add('홍보물 목록', hasPromos, hasPromos ? `홍보물 ${lobby.data.promos.length}개` : '전체 목록에 홍보물이 없습니다. supabase db push 로 마이그레이션(…0800_promos)을 먼저 적용하세요.')
+    }
 
     // 2. 손님은 테이블과 운영 함수에 닿지 못한다
     const open: string[] = []
-    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos']) {
+    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'promos']) {
       const res = await guest.from(table).select('*').limit(1)
       if (!res.error) open.push(table)
     }
-    add('테이블 직접 읽기 차단', open.length === 0, open.length ? `손님이 읽을 수 있는 테이블: ${open.join(', ')}` : '8개 테이블 모두 거절')
+    add('테이블 직접 읽기 차단', open.length === 0, open.length ? `손님이 읽을 수 있는 테이블: ${open.join(', ')}` : '9개 테이블 모두 거절')
 
     const openFns: string[] = []
     for (const [fn, args] of [
@@ -66,11 +71,12 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
       ['store_clocks', {}],
       ['my_context', {}],
       ['admin_stores', {}],
+      ['admin_set_promo_blocked', { p_id: NOBODY, p_blocked: true }],
     ] as const) {
       const res = await guest.rpc(fn, args)
       if (!res.error) openFns.push(fn)
     }
-    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 4개 모두 거절')
+    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 5개 모두 거절')
 
     // 3. 실시간 채널
     const lobbyStatus = await subscribe(guest, 'lobby')

@@ -9,12 +9,13 @@
 
 | 부분 | 상태 |
 |---|---|
-| 서버 | **올렸다.** Supabase 프로젝트 `poker-clock` (ref `wtuoxrqwshgqmnhhrffj`, 서울, 조직 `cookierun-crumble-guide`, 무료 요금제). 마이그레이션 7개, 계정 발급 함수, 가입 끄기, 첫 최고 관리자까지 끝났고 `npm run verify:remote` 8가지가 모두 정상이다 |
-| 화면 | **올렸다.** GitHub Pages: <https://thstjdals09-lang.github.io/poker-clock/> (사용자 결정). 무료 계정의 조건이라 저장소를 공개로 바꿨다. 공개 전에 커밋 기록에 비밀 값이 없는지 확인했다. 올린 뒤 실제 주소에서 손님 첫 화면·멀티뷰·관리자 로그인을 확인했다 |
+| 서버 | **올렸다.** Supabase 프로젝트 `poker-clock` (ref `wtuoxrqwshgqmnhhrffj`, 서울, 조직 `cookierun-crumble-guide`, 무료 요금제). 마이그레이션 8개(8번째는 홍보물·매장 안내 정보), 계정 발급 함수, 가입 끄기, 첫 최고 관리자까지 끝났고 `npm run verify:remote` 9가지가 모두 정상이다. 매장 3곳(`store-1` ~ `store-3`)을 발급했다 |
+| 화면 | **올렸다.** GitHub Pages: <https://thstjdals09-lang.github.io/poker-clock/> (사용자 결정). 무료 계정의 조건이라 저장소를 공개로 바꿨다. 공개 전에 커밋 기록에 비밀 값이 없는지 확인했다. 올린 뒤 실제 주소에서 손님 첫 화면·매장 화면·관리자 로그인을 확인했다 |
 
 - 화면을 다시 올릴 때: GitHub 의 Actions → Deploy → Run workflow (또는 `gh workflow run deploy-pages.yml`). 코드를 푸시한다고 저절로 올라가지는 않는다.
 - 서버 주소와 공개용 열쇠(anon)는 GitHub 저장소 변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)에 넣어 두었다. 자동 정지 방지(`keep-alive.yml`)와 GitHub Pages 배포가 이 값을 쓴다.
-- DB 비밀번호와 최고 관리자(`admin`)의 비밀번호는 이 PC 의 `.env.deploy.local` 에만 있다(git 에 올라가지 않는다). 관리자 비밀번호는 처음 로그인한 뒤 바꾼다.
+- DB 비밀번호, 최고 관리자(`admin`)의 비밀번호, 발급한 매장 3곳(`store1` ~ `store3`)의 처음 비밀번호는 이 PC 의 `.env.deploy.local` 에만 있다(git 에 올라가지 않는다). 처음 로그인한 뒤 바꾼다.
+- DB 를 고쳤을 때(마이그레이션 추가): `npx supabase db push --remote` 를 먼저 하고 화면을 올린다. 새 화면이 새 DB 함수를 부르기 때문이다.
 - 무료 요금제는 계정 전체에서 켜진 프로젝트가 2개까지다. 자리를 만들려고 `holdem-ar` 프로젝트를 정지했다(대시보드에서 다시 켤 수 있다. 다시 켜려면 다른 프로젝트 하나를 정지해야 한다).
 - 대시보드에서 직접 해야 하는 것 하나가 남았다: **Realtime → Settings → "Allow public access" 끄기.** 이 서비스는 권한을 확인하는 비공개 채널만 쓴다. 켜져 있어도 공개 채널로는 아무 신호도 보내지 않으므로 새는 정보는 없지만, 끄는 편이 깔끔하다.
 
@@ -27,7 +28,7 @@
 ```bash
 npx supabase login                                  # 사람이 자기 터미널에서 직접 한다. PowerShell 에서는 npx.cmd supabase login
 npx supabase link --project-ref <프로젝트 ref>
-npx supabase db push --remote                       # supabase/migrations/ 의 7개 파일을 차례로 적용
+npx supabase db push --remote                       # supabase/migrations/ 의 파일을 차례로 적용
 npx supabase functions deploy admin-users --remote  # 매장·계정 발급 함수
 npx supabase config push                            # supabase/config.toml 의 설정(가입 끄기)을 적용
 ```
@@ -83,7 +84,7 @@ npx supabase config push                            # supabase/config.toml 의 �
 npm run verify:remote
 ```
 
-손님 자격으로 서버에 접속해 8가지를 본다: 서버 시각, 전체 목록, 테이블 직접 읽기 차단, 운영 함수 차단, 공개 채널 구독, 운영 채널 차단, 손님 업로드 차단, 계정 발급 함수. 데이터를 만들거나 바꾸지 않는다.
+손님 자격으로 서버에 접속해 9가지를 본다: 서버 시각, 전체 목록, 홍보물 목록(마이그레이션이 화면보다 먼저 올라갔는지), 테이블 직접 읽기 차단, 운영 함수 차단, 공개 채널 구독, 운영 채널 차단, 손님 업로드 차단, 계정 발급 함수. 데이터를 만들거나 바꾸지 않는다.
 
 그다음 사람이 직접 확인할 것. 로컬 시험 환경은 Supabase 를 흉내 낸 것이라 아래는 실제 프로젝트에서만 알 수 있다.
 

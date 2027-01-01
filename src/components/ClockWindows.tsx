@@ -1,4 +1,4 @@
-// 클락을 창으로 여는 화면(손님 멀티뷰 · 운영자 멀티 클락)이 함께 쓰는 부분.
+// 클락을 창으로 여는 화면(운영자 멀티 클락)이 쓰는 부분.
 import { useState, useSyncExternalStore } from 'react'
 import {
   allowOtherScreens, closeWindows, insideArea, moveWindow, openWindows, openWindowsSnapshot, screenArea, subscribeWindows, tileRects, windowName,

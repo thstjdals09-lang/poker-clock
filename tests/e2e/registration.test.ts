@@ -141,7 +141,7 @@ describe('레지 마감', () => {
     await expect.poll(() => regClosed(tv.page), { timeout: 8000 }).toBe('1')
   })
 
-  test('손님 목록과 창 여는 화면(멀티뷰)의 줄에도 나온다', async () => {
+  test('손님 목록과 매장 화면의 줄에도 나온다', async () => {
     const list = await newPage(browser, { width: 1280, height: 800 })
     try {
       await list.page.goto(appUrl('/'))
@@ -155,14 +155,14 @@ describe('레지 마감', () => {
       await expect.poll(() => row.innerText(), { timeout: 8000 }).toMatch(/레지 마감까지 (19:5\d|20:00)/)
       await shot(list.page, 'reg-list')
 
-      // 창으로 띄우는 화면(멀티뷰)의 목록 줄에도 나온다
-      const second = await rpc<string>(store.c, 'add_clock', { p_tournament_id: tournamentId, p_label: 'TABLE B' })
-      await list.page.goto(appUrl(`/multi?ids=${clockId},${second}`))
-      const line = (label: string) => list.page.getByTestId('multi-row').filter({ hasText: label })
+      // 매장 화면의 게임 목록 줄에도 나온다 (진행 중인 클락은 남은 시간, 시작 전 클락은 마감 레벨)
+      await rpc<string>(store.c, 'add_clock', { p_tournament_id: tournamentId, p_label: 'TABLE B' })
+      await list.page.goto(appUrl(`/s/${store.slug}`))
+      const line = (label: string) => list.page.getByTestId('store-games').getByTestId('clock-row').filter({ hasText: label })
       await line('TABLE B').waitFor({ timeout: 8000 })
       await expect.poll(() => line('TABLE A').innerText(), { timeout: 8000 }).toMatch(/레지 마감까지 (19:\d\d|20:00)/)
       expect(await line('TABLE B').innerText(), '시작 전 클락').toMatch(/레지 LEVEL \d+ 까지/)
-      await shot(list.page, 'reg-multi')
+      await shot(list.page, 'reg-store')
       expect(list.errors).toEqual([])
     } finally {
       await list.context.close()

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth, useMyStore } from '../../auth/AuthProvider'
 import { Button, Card, Field, Input, PageHeader, Textarea, Toggle, useAction, useFeedback } from '../../components/ui'
 import { useQuery } from '../../data/hooks'
+import { LINK_LABEL_MAX, LINK_LIMIT, cleanLinks, isHttpUrl, normalizeUrl } from '../../data/promos'
+import type { StoreLink } from '../../data/types'
 import { removeImage, uploadImage } from '../../data/store-api'
 import { rpc, unwrap, userError } from '../../lib/api'
 import { env } from '../../lib/env'
@@ -17,22 +19,56 @@ interface Usage {
 
 const mb = (bytes: number) => (bytes / 1048576).toFixed(bytes >= 10 * 1048576 ? 0 : 1)
 
+/** 바깥 링크 편집: 이름과 주소를 한 줄씩 */
+function LinksEditor({ links, onChange }: { links: StoreLink[]; onChange(next: StoreLink[]): void }) {
+  const set = (index: number, patch: Partial<StoreLink>) => onChange(links.map((l, i) => (i === index ? { ...l, ...patch } : l)))
+  return (
+    <div className="sm:col-span-2">
+      <span className="mb-1.5 block text-sm font-medium text-ink-200">바로 가기 링크 (선택)</span>
+      <ul className="space-y-2">
+        {links.map((l, index) => {
+          const url = normalizeUrl(l.url)
+          const bad = url !== '' && !isHttpUrl(url)
+          return (
+            <li key={index} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] gap-2" data-testid="link-row">
+              <Input value={l.label} maxLength={LINK_LABEL_MAX} onChange={(e) => set(index, { label: e.target.value })} placeholder="이름 (예: 인스타그램)" aria-label={`링크 ${index + 1} 이름`} />
+              <Input
+                value={l.url} maxLength={300} onChange={(e) => set(index, { url: e.target.value })} placeholder="https://…" aria-label={`링크 ${index + 1} 주소`}
+                aria-invalid={bad || undefined} inputMode="url" autoCapitalize="none" spellCheck={false} className={bad ? 'border-red-400' : undefined}
+              />
+              <Button variant="ghost" onClick={() => onChange(links.filter((_, i) => i !== index))} aria-label={`링크 ${index + 1} 빼기`}>빼기</Button>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <Button size="sm" disabled={links.length >= LINK_LIMIT} onClick={() => onChange([...links, { label: '', url: '' }])} data-testid="link-add">링크 추가</Button>
+        <span className="text-xs text-ink-400">인스타그램, 카카오톡 채널·오픈채팅, 예약 주소 등 {LINK_LIMIT}개까지. 손님 화면의 매장 정보에 버튼으로 보입니다.</span>
+      </div>
+    </div>
+  )
+}
+
 function StoreInfo() {
   const store = useMyStore()
   const auth = useAuth()
   const feedback = useFeedback()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [form, setForm] = useState({ name: store.name, description: store.description, address: store.address, is_listed: store.is_listed, logo_path: store.logo_path })
+  const initial = () => ({
+    name: store.name, description: store.description, address: store.address, phone: store.phone ?? '', hours: store.hours ?? '',
+    links: cleanLinks(store.links), is_listed: store.is_listed, logo_path: store.logo_path,
+  })
+  const [form, setForm] = useState(initial)
   const [run, busy] = useAction()
 
   // 다른 기기에서 고쳤을 때, 내가 고치는 중이 아니면 따라간다
-  const baseline = JSON.stringify([store.name, store.description, store.address, store.is_listed, store.logo_path])
+  const baseline = JSON.stringify(initial())
   const lastBaseline = useRef(baseline)
-  const dirty = JSON.stringify([form.name, form.description, form.address, form.is_listed, form.logo_path]) !== baseline
+  const dirty = JSON.stringify(form) !== baseline
   useEffect(() => {
     if (lastBaseline.current === baseline) return
     lastBaseline.current = baseline
-    setForm({ name: store.name, description: store.description, address: store.address, is_listed: store.is_listed, logo_path: store.logo_path })
+    setForm(initial())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseline])
 
@@ -47,9 +83,18 @@ function StoreInfo() {
   const save = () => run(async () => {
     const name = form.name.trim()
     if (name === '') throw userError('매장 이름을 입력해 주세요.')
+    // 비워 둔 줄은 버리고, 주소 앞부분을 빼고 적었으면 https:// 를 붙인다
+    const links = form.links
+      .map((l) => ({ label: l.label.trim(), url: normalizeUrl(l.url) }))
+      .filter((l) => l.label !== '' || l.url !== '')
+    for (const l of links) {
+      if (l.label === '') throw userError('링크의 이름을 적어 주세요.')
+      if (!isHttpUrl(l.url)) throw userError(`“${l.label}” 링크의 주소를 확인해 주세요. https:// 로 시작하는 주소만 쓸 수 있습니다.`)
+    }
     const before = store.logo_path
     unwrap(await staff().from('stores').update({
-      name, description: form.description.trim(), address: form.address.trim(), is_listed: form.is_listed, logo_path: form.logo_path,
+      name, description: form.description.trim(), address: form.address.trim(), phone: form.phone.trim(), hours: form.hours.trim(), links,
+      is_listed: form.is_listed, logo_path: form.logo_path,
     }).eq('id', store.id).select('id'))
     await auth.reload()
     if (before && before !== form.logo_path) void removeImage(before)
@@ -63,10 +108,19 @@ function StoreInfo() {
       <h2 className="text-base font-bold text-white">매장 정보</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="매장 이름"><Input value={form.name} maxLength={60} name="store_name" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label="주소 (선택)"><Input value={form.address} maxLength={120} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
-        <Field label="매장 소개 (선택)" className="sm:col-span-2">
-          <Textarea value={form.description} maxLength={500} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-16" />
+        <Field label="주소 (선택)" hint="손님 화면에서 지도 앱으로 바로 열 수 있습니다.">
+          <Input value={form.address} maxLength={120} name="store_address" onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="예: 서울 강남구 테헤란로 1, 3층" />
         </Field>
+        <Field label="전화 (선택)" hint="손님이 눌러서 바로 걸 수 있습니다.">
+          <Input value={form.phone} maxLength={40} name="store_phone" inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="예: 02-123-4567" />
+        </Field>
+        <Field label="영업 시간 (선택)" hint="여러 줄로 적을 수 있습니다. 첫 줄은 전체 목록의 매장 카드에도 보입니다.">
+          <Textarea value={form.hours} maxLength={300} name="store_hours" onChange={(e) => setForm({ ...form, hours: e.target.value })} className="min-h-16" placeholder={'예: 매일 18:00 ~ 04:00\n월요일 휴무'} />
+        </Field>
+        <Field label="매장 소개 (선택)" className="sm:col-span-2">
+          <Textarea value={form.description} maxLength={500} name="store_description" onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-16" />
+        </Field>
+        <LinksEditor links={form.links} onChange={(links) => setForm({ ...form, links })} />
         <Field label="매장 로고" hint="PNG · JPG · WEBP · GIF, 5MB 이하. 손님 화면의 매장 이름 옆에 보입니다." className="sm:col-span-2">
           <div className="flex flex-wrap items-center gap-3">
             {logoUrl ? <img src={logoUrl} alt="매장 로고" className="size-16 rounded-lg bg-ink-800 object-contain p-1" /> : (

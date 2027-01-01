@@ -92,7 +92,7 @@ function Live({ clock, tv, live, error }: { clock: ClockData; tv: boolean; live:
       idle={idle}
       bar={!bare && (
         <header className="flex flex-none items-center gap-1 border-b border-ink-700 bg-ink-950 px-2 py-1.5">
-          <Link to="/" className={barButton}>‹ 전체 현황</Link>
+          <Link to="/" className={barButton}>‹ 전체 매장</Link>
           <Link to={`/s/${clock.store.slug}`} className={cx(barButton, 'min-w-0 truncate')}>{clock.store.name}</Link>
           <span className="flex-1" />
           {canPlay && <button type="button" className={cx(barButton, 'whitespace-nowrap text-gold-300')} onClick={bv.play} data-testid="break-video-open">▶ 브레이크 영상</button>}
@@ -141,7 +141,7 @@ export default function ClockPage() {
       idle={false}
       bar={!tv && (
         <header className="flex flex-none items-center gap-1 border-b border-ink-700 bg-ink-950 px-2 py-1.5">
-          <Link to="/" className={barButton}>‹ 전체 현황</Link>
+          <Link to="/" className={barButton}>‹ 전체 매장</Link>
         </header>
       )}
     >
@@ -149,7 +149,7 @@ export default function ClockPage() {
         <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
           <p className="text-lg font-semibold text-white">볼 수 없는 클락입니다</p>
           <p className="text-sm text-ink-300">삭제되었거나 공개되지 않은 게임입니다. 주소를 다시 확인해 주세요.</p>
-          <Link to="/" className={overlayButton}>전체 현황으로</Link>
+          <Link to="/" className={overlayButton}>전체 매장으로</Link>
         </div>
       ) : feed.status === 'error' ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">

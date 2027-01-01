@@ -3,7 +3,7 @@ import { rpc } from '../lib/api'
 import { guest, staff } from '../lib/supabase'
 import type { FeedSource } from './clock-feed'
 import { pulseOf } from './pulse'
-import type { ClockData, ClockStateRow, LobbyData, PublicStore } from './types'
+import type { ClockData, ClockStateRow, LobbyData, Promo, PublicStore } from './types'
 
 /** 손님: 전체 매장과 지금 보여 줄 토너먼트 */
 export function lobbySource(): FeedSource<LobbyData> {
@@ -12,8 +12,8 @@ export function lobbySource(): FeedSource<LobbyData> {
     client,
     open: true,
     async loadFull() {
-      const res = await rpc<{ settings: LobbyData['settings']; stores: PublicStore[]; clocks: ClockData[] }>(client, 'public_lobby')
-      return { clocks: res.clocks, extra: { settings: res.settings ?? {}, stores: res.stores } }
+      const res = await rpc<{ settings: LobbyData['settings']; stores: PublicStore[]; promos?: Promo[]; clocks: ClockData[] }>(client, 'public_lobby')
+      return { clocks: res.clocks, extra: { settings: res.settings ?? {}, stores: res.stores, promos: res.promos ?? [] } }
     },
     loadStates: (ids) => rpc<ClockStateRow[]>(client, 'public_clock_states', { p_ids: ids }),
     loadPulse: () => rpc(client, 'public_pulse'),
@@ -25,6 +25,8 @@ export function lobbySource(): FeedSource<LobbyData> {
 export interface StorePageData {
   /** null: 없는 매장이거나 공개되지 않은 매장 */
   store: PublicStore | null
+  /** 매장이 정한 순서대로 */
+  promos: Promo[]
 }
 
 /** 손님: 매장 한 곳 */
@@ -34,8 +36,8 @@ export function storeSource(slug: string): FeedSource<StorePageData> {
     client,
     open: true,
     async loadFull() {
-      const res = await rpc<{ store: PublicStore; clocks: ClockData[] } | null>(client, 'public_store', { p_slug: slug })
-      return res ? { clocks: res.clocks, extra: { store: res.store } } : { clocks: [], extra: { store: null } }
+      const res = await rpc<{ store: PublicStore; promos?: Promo[]; clocks: ClockData[] } | null>(client, 'public_store', { p_slug: slug })
+      return res ? { clocks: res.clocks, extra: { store: res.store, promos: res.promos ?? [] } } : { clocks: [], extra: { store: null, promos: [] } }
     },
     loadStates: (ids) => rpc<ClockStateRow[]>(client, 'public_clock_states', { p_ids: ids }),
     loadPulse: () => rpc(client, 'public_pulse', { p_slug: slug }),
@@ -49,7 +51,7 @@ export interface ClockSetData {
   missing: string[]
 }
 
-/** 손님·TV: id 로 고른 클락들 (상세·멀티뷰). keys 는 비공개 클락용 링크 열쇠. */
+/** 손님·TV: id 로 고른 클락들 (클락 한 개 화면·매장 TV 창). keys 는 비공개 클락용 링크 열쇠. */
 export function clocksSource(ids: string[], keys: Record<string, string> = {}): FeedSource<ClockSetData> {
   const client = guest()
   const wanted = [...new Set(ids)].slice(0, 50)   // 같은 id 가 두 번 오면 서버의 확인 값과 개수가 어긋난다

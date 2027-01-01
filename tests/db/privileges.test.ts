@@ -6,7 +6,7 @@ afterAll(closeDb)
 
 const PUBLIC_FUNCTIONS = ['public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_store', 'server_now']
 const AUTHENTICATED_FUNCTIONS = [
-  'add_clock', 'admin_clocks', 'admin_create_store', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
+  'add_clock', 'admin_clocks', 'admin_create_store', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_stores',
   'admin_update_store', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
   'group_command', 'my_context', 'my_storage_usage', 'rotate_display_key', 'save_structure', 'store_clock', 'store_clocks', 'store_pulse', 'update_my_profile',
 ]
@@ -30,7 +30,7 @@ describe('테이블 권한', () => {
   })
 
   it('손님이 테이블을 직접 읽으면 거절된다', async () => {
-    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'public_settings']) {
+    for (const table of ['stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'promos', 'public_settings']) {
       await expect(guest().q(`select * from public.${table} limit 1`), table).rejects.toThrow(/permission denied/)
     }
   })
@@ -50,6 +50,8 @@ describe('테이블 권한', () => {
       clock_groups: 'select,insert,update,delete',
       designs: 'select,insert,update,delete',
       multi_layouts: 'select,insert,update,delete',
+      // 홍보물은 컬럼 단위로만 만들고 고친다 (관리자가 내린 표시 is_blocked 는 건드릴 수 없다)
+      promos: 'select,delete',
       public_settings: 'select',
       stores: 'select',
       structure_levels: 'select,insert,update,delete',
@@ -66,11 +68,14 @@ describe('테이블 권한', () => {
       `select c.relname as t, a.attname as c
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-       where n.nspname = 'public' and c.relname in ('stores', 'tournament_clocks', 'users', 'clock_events')
+       where n.nspname = 'public' and c.relname in ('stores', 'tournament_clocks', 'users', 'clock_events', 'promos')
          and has_column_privilege('authenticated', c.oid, a.attnum, 'update')
        order by 1, 2`)
     expect(rows.map((r) => `${r.t}.${r.c}`)).toEqual([
-      'stores.address', 'stores.default_design_id', 'stores.description', 'stores.is_listed', 'stores.logo_path', 'stores.name',
+      'promos.body', 'promos.ends_on', 'promos.image_path', 'promos.is_visible', 'promos.link_url', 'promos.sort_order',
+      'promos.starts_on', 'promos.title',
+      'stores.address', 'stores.default_design_id', 'stores.description', 'stores.hours', 'stores.is_listed', 'stores.links',
+      'stores.logo_path', 'stores.name', 'stores.phone',
       'tournament_clocks.design_id', 'tournament_clocks.group_id', 'tournament_clocks.is_hidden',
       'tournament_clocks.label', 'tournament_clocks.sort_order',
     ])
@@ -92,7 +97,8 @@ describe('함수 실행 권한', () => {
   })
 
   it('내부(app) 함수는 정책에 필요한 것만 열려 있다', async () => {
-    const expected = ['can_upload', 'current_store_id', 'is_super_admin', 'require_store', 'require_super_admin']
+    // url_ok 는 홍보물 링크 제약이 부른다 (제약은 행을 쓰는 계정의 권한으로 함수를 실행한다)
+    const expected = ['can_upload', 'current_store_id', 'is_super_admin', 'require_store', 'require_super_admin', 'url_ok']
     expect((await executable('anon', 'app')).map((r) => r.proname)).toEqual(expected)
     expect((await executable('authenticated', 'app')).map((r) => r.proname)).toEqual(expected)
   })

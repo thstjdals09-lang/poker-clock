@@ -8,10 +8,34 @@ export interface StoreBrief {
   logo_path: string | null
 }
 
+/** 매장 안내의 바깥 링크 (인스타그램·카카오톡 채널 등). 주소는 서버가 http(s) 만 받는다. */
+export interface StoreLink {
+  label: string
+  url: string
+}
+
 export interface PublicStore extends StoreBrief {
   description: string
   address: string
+  phone: string
+  hours: string
+  links: StoreLink[]
   assets_rev: number
+  /** 지금 보이는 홍보물 수 (전체 목록에서만 온다) */
+  promo_count?: number
+}
+
+/** 손님에게 보이는 홍보물 (포스터·이벤트 안내) */
+export interface Promo {
+  id: string
+  store_id: string
+  title: string
+  body: string
+  image_path: string | null
+  link_url: string
+  /** "2027-01-12" (한국 날짜). 없으면 기간 제한이 없다. */
+  starts_on: string | null
+  ends_on: string | null
 }
 
 export interface VideoInfo {
@@ -97,6 +121,8 @@ export interface SiteSettings {
 export interface LobbyData {
   settings: SiteSettings
   stores: PublicStore[]
+  /** 매장마다 앞의 6개까지, 매장들의 첫 번째 것부터 섞어서 */
+  promos: Promo[]
 }
 
 /** 클락의 표시 이름: "MAIN EVENT · TABLE A" */

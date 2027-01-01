@@ -3,6 +3,7 @@
 //
 // 화면에서의 확인은 편의일 뿐이다. 실제 권한은 서버(DB 의 행 수준 보안과 함수 안의 확인)가 요청마다 다시 본다.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { StoreLink } from '../data/types'
 import { rpc, userError } from '../lib/api'
 import { env } from '../lib/env'
 import { LOGIN_ID_PATTERN, loginEmail, normalizeLoginId } from '../lib/login-id'
@@ -24,6 +25,9 @@ export interface MyStore {
   name: string
   description: string
   address: string
+  phone: string
+  hours: string
+  links: StoreLink[]
   logo_path: string | null
   is_active: boolean
   is_listed: boolean

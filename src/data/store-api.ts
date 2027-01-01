@@ -200,6 +200,34 @@ export async function removeImageIfUnused(path: string | null | undefined): Prom
   }
 }
 
+// ── 홍보물 ─────────────────────────────────────────────────────────────
+export interface PromoRow {
+  id: string
+  title: string
+  body: string
+  image_path: string | null
+  link_url: string
+  starts_on: string | null
+  ends_on: string | null
+  is_visible: boolean
+  /** 서비스 관리자가 내렸다 (매장은 바꿀 수 없다) */
+  is_blocked: boolean
+  sort_order: number
+  created_at: string
+}
+
+const PROMO_COLUMNS = 'id, title, body, image_path, link_url, starts_on, ends_on, is_visible, is_blocked, sort_order, created_at'
+
+/** 손님 화면에 나오는 순서대로 */
+export async function loadPromos(): Promise<PromoRow[]> {
+  return unwrap(await staff().from('promos').select(PROMO_COLUMNS).order('sort_order').order('created_at', { ascending: false }).order('id')) as PromoRow[]
+}
+
+/** 관리자: 매장 한 곳의 홍보물 */
+export async function loadPromosOf(storeId: string): Promise<PromoRow[]> {
+  return unwrap(await staff().from('promos').select(PROMO_COLUMNS).eq('store_id', storeId).order('sort_order').order('created_at', { ascending: false }).order('id')) as PromoRow[]
+}
+
 // ── 브레이크 영상 ──────────────────────────────────────────────────────
 export interface VideoRow {
   id: string

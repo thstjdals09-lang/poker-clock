@@ -4,7 +4,7 @@
 //  · 열린 창 알아내기: 창들이 BroadcastChannel 로 자기 이름과 자리를 알린다.
 //    여는 쪽 화면을 새로 고쳐도 열려 있는 창을 다시 찾고, 닫으라는 말도 이 길로 보낸다.
 
-import { WINDOW_NAME as NAME, tileRects, windowName, type Rect } from './window-layout'
+import { WINDOW_NAME as NAME, type Rect } from './window-layout'
 
 export * from './window-layout'
 
@@ -191,10 +191,4 @@ export function closeWindows(names: string[]): void {
   const out = new BroadcastChannel(CHANNEL)
   out.postMessage(message)
   out.close()
-}
-
-/** 고른 클락들을 지금 모니터에 바둑판으로 나눠 창으로 연다. 열지 못한 것의 id 를 돌려준다. */
-export function openTiled(items: { id: string; url: string }[], cols = 0): string[] {
-  const tiles = tileRects(items.length, cols, screenArea())
-  return openWindows(items.map((item, index) => ({ id: item.id, name: windowName('view', item.id), url: item.url, rect: tiles[index] })))
 }

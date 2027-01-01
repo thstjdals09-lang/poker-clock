@@ -26,8 +26,7 @@ export default function GuestLayout() {
             <span className="truncate">{name}</span>
           </Link>
           <nav className="flex flex-none items-center gap-1" aria-label="메뉴">
-            <NavLink to="/" end className={link}>전체 현황</NavLink>
-            <NavLink to="/multi" className={link}>멀티뷰</NavLink>
+            <NavLink to="/" end className={link}>전체 매장</NavLink>
           </nav>
         </div>
       </header>
@@ -35,7 +34,7 @@ export default function GuestLayout() {
         <Outlet />
       </main>
       <footer className="border-t border-ink-800 px-4 py-4 text-center text-xs text-ink-400">
-        남은 시간은 서버 시각 기준으로 계산됩니다 ·{' '}
+        게임의 남은 시간은 서버 시각 기준으로 계산됩니다 · 이벤트 내용은 각 매장이 올린 것입니다 ·{' '}
         <Link to="/store/login" className="underline decoration-ink-500 underline-offset-2 hover:text-ink-200">매장 관리자 로그인</Link>
       </footer>
     </div>

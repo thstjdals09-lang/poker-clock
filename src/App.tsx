@@ -1,16 +1,15 @@
 // 주소와 화면 연결.
-//   손님:   /  ·  /s/{매장}  ·  /c/{클락}  ·  /multi
+//   손님:   /  ·  /s/{매장}  ·  /c/{클락}
 //   매장:   /store/login  ·  /store/...
 //   관리자: /admin/login  ·  /admin/...
 // 손님 화면과 운영 화면은 코드 묶음도 나뉜다. 손님이 받는 파일에는 운영 화면 코드가 들어 있지 않다.
 import type { ComponentType } from 'react'
-import { createHashRouter, isRouteErrorResponse, Link, RouterProvider, useRouteError } from 'react-router'
+import { createHashRouter, isRouteErrorResponse, Link, Navigate, RouterProvider, useRouteError } from 'react-router'
 import { Button, FeedbackProvider } from './components/ui'
 import { env } from './lib/env'
 import ClockPage from './pages/guest/ClockPage'
 import GuestLayout from './pages/guest/GuestLayout'
 import Lobby from './pages/guest/Lobby'
-import MultiPage from './pages/guest/MultiPage'
 import StorePage from './pages/guest/StorePage'
 
 function Problem({ title, detail }: { title: string; detail: string }) {
@@ -48,7 +47,8 @@ const router = createHashRouter([
         children: [
           { path: '/', element: <Lobby /> },
           { path: 's/:slug', element: <StorePage /> },
-          { path: 'multi', element: <MultiPage /> },
+          // 예전 손님용 멀티뷰 주소. 지금은 매장 운영 화면(/store/multi)에만 있다.
+          { path: 'multi', element: <Navigate to="/" replace /> },
         ],
       },
       { path: 'c/:clockId', element: <ClockPage /> },
@@ -73,6 +73,7 @@ const router = createHashRouter([
               { path: 'designs', ...page(() => import('./pages/store/Designs')) },
               { path: 'designs/:designId', ...page(() => import('./pages/store/DesignEdit')) },
               { path: 'videos', ...page(() => import('./pages/store/Videos')) },
+              { path: 'promos', ...page(() => import('./pages/store/Promos')) },
               { path: 'settings', ...page(() => import('./pages/store/Settings')) },
             ],
           },

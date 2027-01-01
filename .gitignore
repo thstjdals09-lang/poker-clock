@@ -32,3 +32,6 @@ test-results
 
 # Supabase CLI 가 만드는 연결 정보
 supabase/.temp
+
+# 받은 로고 원본과 작업 파일 (앱에 쓰는 것은 src/brand, src/assets/brand, public 에 있다)
+.brand-src

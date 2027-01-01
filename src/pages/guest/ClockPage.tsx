@@ -62,7 +62,7 @@ function useBreakMedia(clock: ClockData, controls: boolean) {
 
 function Frame({ bar, idle, children }: { bar: ReactNode; idle: boolean; children: ReactNode }) {
   return (
-    <div className={cx('fixed inset-0 flex flex-col bg-black', idle && 'cursor-hidden')}>
+    <div data-theme="dark" className={cx('fixed inset-0 flex flex-col bg-black', idle && 'cursor-hidden')}>
       {bar}
       <div className="relative min-h-0 flex-1">{children}</div>
     </div>

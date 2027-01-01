@@ -1,37 +1,166 @@
 @import 'tailwindcss';
 
-/* 운영 화면·손님 화면 공통의 어두운 바탕 (검정과 차콜) */
-@theme {
-  --color-ink-950: #07080a;
-  --color-ink-900: #0c0e11;
-  --color-ink-850: #111418;
-  --color-ink-800: #171b20;
-  --color-ink-700: #22272e;
-  --color-ink-600: #30363f;
-  --color-ink-500: #47505c;
-  --color-ink-400: #6b7482;
-  --color-ink-300: #98a0ad;
-  --color-ink-200: #c4c9d2;
-  --color-ink-100: #e7e9ed;
-  --color-gold-300: #f2d98c;
-  --color-gold-400: #e8c15a;
-  --color-gold-500: #d3a63a;
-  --color-gold-600: #a8801f;
+/*
+ * OVERLAY HUNTER 의 색. 모두 로고에서 가져왔다 (자세한 것은 docs/DESIGN.md).
+ *  - ink: 바탕에서 글자까지의 단계. 950 이 화면 바탕, 100 이 본문 글자
+ *  - gold: 로고의 주황. 누르는 것과 강조
+ *  - grape: 로고의 보라. 두 번째 강조 (예정, 꾸밈)
+ *  - sky: 로고의 파랑과 하늘색. 브레이크·안내
+ *  - pink: 분홍. 이벤트 마감 표시
+ *  - night / paper: 모드와 상관없이 늘 어두운 색·밝은 색 (주황 버튼 위의 글자 등)
+ *
+ * 다크·라이트 두 모드가 있다. 실제 값은 아래 [data-theme] 묶음에 있고, 여기서는 이름만 이어 준다.
+ * `inline` 이라서 화면 일부에 data-theme="dark" 를 주면 그 안쪽만 어둡게 고정할 수 있다 (클락 화면, 포스터).
+ */
+@theme inline {
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-ink-600: var(--ink-600);
+  --color-ink-500: var(--ink-500);
+  --color-ink-400: var(--ink-400);
+  --color-ink-300: var(--ink-300);
+  --color-ink-200: var(--ink-200);
+  --color-ink-100: var(--ink-100);
+  --color-white: var(--ink-0);
+  --color-night: #091114;
+  --color-paper: #fff8e8;
+  --color-gold-200: var(--gold-200);
+  --color-gold-300: var(--gold-300);
+  --color-gold-400: var(--gold-400);
+  --color-gold-500: var(--gold-500);
+  --color-gold-600: var(--gold-600);
+  --color-grape-200: var(--grape-200);
+  --color-grape-300: var(--grape-300);
+  --color-grape-400: var(--grape-400);
+  --color-grape-500: #776ca6;
+  --color-grape-600: #564b8a;
+  --color-grape-700: #3a3166;
+  --color-violet-300: var(--grape-300);
+  --color-violet-500: #776ca6;
+  --color-sky-100: var(--sky-100);
+  --color-sky-200: var(--sky-200);
+  --color-sky-300: var(--sky-300);
+  --color-sky-400: var(--sky-400);
+  --color-sky-500: #6faac8;
+  --color-pink-300: var(--pink-300);
+  --color-pink-400: #e197b8;
+  --color-pink-500: #d2709d;
+  --color-emerald-300: var(--emerald-300);
+  --color-emerald-400: var(--emerald-400);
+  --color-amber-100: var(--amber-100);
+  --color-amber-200: var(--amber-200);
+  --color-amber-300: var(--amber-300);
+  --color-amber-400: var(--amber-400);
+  --color-red-200: var(--red-200);
+  --color-red-300: var(--red-300);
+  --color-red-400: var(--red-400);
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans KR',
     'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-num: 'Oswald', 'Arial Narrow', system-ui, sans-serif;
 }
 
-html {
+/* 다크 모드: 로고의 검정 바탕(#091114)에 크림색 글자 */
+:root,
+[data-theme='dark'] {
   color-scheme: dark;
-  background: var(--color-ink-950);
+  --ink-950: #091114;
+  --ink-900: #0d181c;
+  --ink-850: #121f24;
+  --ink-800: #18282e;
+  --ink-700: #24373e;
+  --ink-600: #344950;
+  --ink-500: #4d6168;
+  --ink-400: #7b8c8e;
+  --ink-300: #a7b1ab;
+  --ink-200: #d0d1c1;
+  --ink-100: #ebe3cd;
+  --ink-0: #fff8e8;
+  --gold-200: #fbdcab;
+  --gold-300: #f6c177;
+  --gold-400: #f0a23a;
+  --gold-500: #e5831b;
+  --gold-600: #b4610c;
+  --grape-200: #d3ccf5;
+  --grape-300: #b3a8ec;
+  --grape-400: #9184d6;
+  --sky-100: #e2f4fb;
+  --sky-200: #c2e8f7;
+  --sky-300: #97d7f0;
+  --sky-400: #69cef4;
+  --pink-300: #f0b9d0;
+  --emerald-300: #6ee7b7;
+  --emerald-400: #34d399;
+  --amber-100: #fef3c7;
+  --amber-200: #fde68a;
+  --amber-300: #fcd34d;
+  --amber-400: #fbbf24;
+  --red-200: #fecaca;
+  --red-300: #fca5a5;
+  --red-400: #f87171;
+  --glow-a: rgb(119 108 166 / 0.2);
+  --glow-b: rgb(240 162 58 / 0.1);
+  color: var(--ink-100);
+}
+
+/* 라이트 모드: 흰 바탕 로고처럼 따뜻한 종이색에 검정 글자. 강조색은 밝은 바탕에서 읽히도록 한 단계 짙게 */
+[data-theme='light'] {
+  color-scheme: light;
+  --ink-950: #f6efdf;
+  --ink-900: #fffdf8;
+  --ink-850: #fffaf0;
+  --ink-800: #f0e8d5;
+  --ink-700: #e3d9c2;
+  --ink-600: #cbbfa3;
+  --ink-500: #a89e86;
+  --ink-400: #6e695b;
+  --ink-300: #555145;
+  --ink-200: #333938;
+  --ink-100: #16201f;
+  --ink-0: #091114;
+  --gold-200: #8a4508;
+  --gold-300: #a8560a;
+  --gold-400: #e5831b;
+  --gold-500: #c96f10;
+  --gold-600: #9a520a;
+  --grape-200: #4b3f8a;
+  --grape-300: #5a4e99;
+  --grape-400: #776ca6;
+  --sky-100: #0e4059;
+  --sky-200: #125673;
+  --sky-300: #176a8f;
+  --sky-400: #2f9cc8;
+  --pink-300: #b0477a;
+  --emerald-300: #0a7a4b;
+  --emerald-400: #0f9a60;
+  --amber-100: #5f3900;
+  --amber-200: #7d4a00;
+  --amber-300: #9a5b00;
+  --amber-400: #d38b00;
+  --red-200: #8f1d17;
+  --red-300: #b3261e;
+  --red-400: #d33a31;
+  --glow-a: rgb(119 108 166 / 0.16);
+  --glow-b: rgb(240 162 58 / 0.18);
+  color: var(--ink-100);
+}
+
+html {
+  background: var(--ink-950);
 }
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--color-ink-950);
-  color: var(--color-ink-100);
+  /* 로고의 보라와 주황이 위쪽에서 옅게 번진다 */
+  background:
+    radial-gradient(56rem 26rem at 0% -8rem, var(--glow-a), transparent 70%),
+    radial-gradient(44rem 22rem at 100% -6rem, var(--glow-b), transparent 70%),
+    var(--ink-950);
+  background-attachment: fixed;
   font-family: var(--font-sans);
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -45,7 +174,7 @@ button:not(:disabled), [role='button'] {
   cursor: pointer;
 }
 :focus-visible {
-  outline: 2px solid var(--color-gold-400);
+  outline: 2px solid var(--gold-400);
   outline-offset: 2px;
 }
 /* 숫자 입력칸의 위아래 화살표는 표 안에서 자리를 차지하고 실수로 값이 바뀌기 쉬워 숨긴다 */
@@ -63,12 +192,26 @@ input[type='number'] {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-ink-600);
+  background: var(--ink-600);
   border-radius: 8px;
-  border: 2px solid var(--color-ink-900);
+  border: 2px solid var(--ink-900);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* 로고 고양이의 체크무늬로 만든 띠 (두 줄). 머리줄 아래 등에 쓴다 */
+.checker-strip {
+  height: 10px;
+  background: conic-gradient(var(--ink-100) 25%, transparent 0 50%, var(--ink-100) 0 75%, transparent 0) 0 0 / 10px 10px;
+}
+/* 스티커처럼 아래로 떨어지는 단단한 그림자 */
+.sticker {
+  box-shadow: 0 3px 0 0 var(--sticker, #091114);
+}
+::selection {
+  background: var(--gold-400);
+  color: #091114;
 }
 
 /* TV·방송용 화면: 가만히 두면 커서를 숨긴다 */

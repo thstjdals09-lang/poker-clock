@@ -4,6 +4,7 @@ import {
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 import { messageOf } from '../lib/api'
+import { CatSticker, Star } from './Brand'
 
 export const cx = (...parts: (string | false | null | undefined)[]): string => parts.filter(Boolean).join(' ')
 
@@ -12,15 +13,17 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-gold-400 text-ink-950 hover:bg-gold-300 active:bg-gold-500 font-semibold',
-  secondary: 'bg-ink-700 text-ink-100 hover:bg-ink-600 active:bg-ink-700 border border-ink-600',
-  ghost: 'text-ink-200 hover:bg-ink-700 active:bg-ink-800',
-  danger: 'bg-red-500/15 text-red-300 hover:bg-red-500/25 border border-red-500/40 font-semibold',
+  // 주황 스티커: 아래로 떨어지는 단단한 그림자, 누르면 내려앉는다
+  primary: 'bg-gold-400 text-night font-bold border-2 border-night [--sticker:var(--gold-600)] sticker hover:brightness-110 ' +
+    'active:translate-y-[2px] active:shadow-[0_1px_0_0_var(--gold-600)] disabled:translate-y-0',
+  secondary: 'bg-ink-800 text-ink-100 font-medium border-2 border-ink-600 hover:border-ink-400 hover:bg-ink-700 active:bg-ink-800',
+  ghost: 'text-ink-200 font-medium hover:bg-ink-700 hover:text-white active:bg-ink-800',
+  danger: 'bg-red-500/15 text-red-300 hover:bg-red-500/25 border-2 border-red-500/40 font-semibold',
 }
 const SIZE: Record<Size, string> = {
-  sm: 'h-8 px-3 text-sm rounded-md gap-1.5',
-  md: 'h-10 px-4 text-sm rounded-lg gap-2',
-  lg: 'h-12 px-5 text-base rounded-lg gap-2',
+  sm: 'h-8 px-3 text-sm rounded-lg gap-1.5',
+  md: 'h-10 px-4 text-sm rounded-xl gap-2',
+  lg: 'h-12 px-5 text-base rounded-xl gap-2',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +40,7 @@ export function Button({ variant = 'secondary', size = 'md', busy = false, class
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       className={cx(
-        'inline-flex items-center justify-center whitespace-nowrap select-none transition-colors',
+        'inline-flex items-center justify-center whitespace-nowrap select-none transition-[color,background-color,border-color,transform,box-shadow] duration-100',
         'disabled:opacity-45 disabled:cursor-not-allowed',
         VARIANT[variant], SIZE[size], className,
       )}
@@ -60,7 +63,7 @@ export function Spinner({ className }: { className?: string }) {
 
 // ── 입력 ────────────────────────────────────────────────────────────────
 const CONTROL =
-  'w-full rounded-lg bg-ink-900 border border-ink-600 px-3 text-sm text-ink-100 placeholder:text-ink-400 ' +
+  'w-full rounded-xl bg-ink-900 border-2 border-ink-600 px-3 text-sm text-ink-100 placeholder:text-ink-400 ' +
   'focus:border-gold-400 focus:outline-none disabled:opacity-50'
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
@@ -115,11 +118,11 @@ export function Toggle({ checked, onChange, label, hint, disabled }: {
       <span
         aria-hidden="true"
         className={cx(
-          'mt-0.5 h-6 w-11 flex-none rounded-full border transition-colors relative peer-focus-visible:ring-2 peer-focus-visible:ring-gold-400',
-          checked ? 'bg-gold-400 border-gold-400' : 'bg-ink-700 border-ink-500',
+          'mt-0.5 h-6 w-11 flex-none rounded-full border-2 transition-colors relative peer-focus-visible:ring-2 peer-focus-visible:ring-gold-400',
+          checked ? 'bg-gold-400 border-night' : 'bg-ink-700 border-ink-500',
         )}
       >
-        <span className={cx('absolute top-0.5 size-[18px] rounded-full bg-white transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
+        <span className={cx('absolute top-[1px] size-[18px] rounded-full transition-all', checked ? 'left-[21px] bg-night' : 'left-[1px] bg-ink-300')} />
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-medium text-ink-100">{label}</span>
@@ -131,14 +134,14 @@ export function Toggle({ checked, onChange, label, hint, disabled }: {
 
 // ── 묶음·안내 ───────────────────────────────────────────────────────────
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx('rounded-xl border border-ink-700 bg-ink-850', className)}>{children}</section>
+  return <section className={cx('rounded-2xl border-2 border-ink-700 bg-ink-850', className)}>{children}</section>
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold text-white sm:text-2xl">{title}</h1>
+        <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl"><Star />{title}</h1>
         {description && <p className="mt-1 text-sm text-ink-300">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -148,8 +151,9 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function EmptyState({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-ink-600 px-6 py-12 text-center">
-      <p className="text-base font-semibold text-ink-100">{title}</p>
+    <div className="rounded-2xl border-2 border-dashed border-ink-600 px-6 py-10 text-center">
+      <CatSticker className="mx-auto mb-3 w-24 opacity-90" />
+      <p className="text-base font-bold text-ink-100">{title}</p>
       {description && <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-300">{description}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -158,7 +162,7 @@ export function EmptyState({ title, description, action }: { title: string; desc
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
       <span>{message}</span>
       {onRetry && <Button size="sm" onClick={onRetry}>다시 시도</Button>}
     </div>
@@ -176,15 +180,15 @@ export function Loading({ label = '불러오는 중' }: { label?: string }) {
 
 export function Badge({ tone = 'gray', children }: { tone?: 'gray' | 'green' | 'blue' | 'amber' | 'red' | 'violet' | 'gold'; children: ReactNode }) {
   const tones = {
-    gray: 'bg-ink-700 text-ink-200',
-    green: 'bg-emerald-500/15 text-emerald-300',
-    blue: 'bg-sky-500/15 text-sky-300',
-    amber: 'bg-amber-500/15 text-amber-300',
-    red: 'bg-red-500/15 text-red-300',
-    violet: 'bg-violet-500/15 text-violet-300',
-    gold: 'bg-gold-400/15 text-gold-300',
+    gray: 'bg-ink-700 text-ink-200 border-ink-500/60',
+    green: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
+    blue: 'bg-sky-400/15 text-sky-300 border-sky-400/40',
+    amber: 'bg-amber-500/15 text-amber-300 border-amber-400/40',
+    red: 'bg-red-500/15 text-red-300 border-red-400/40',
+    violet: 'bg-grape-500/25 text-grape-200 border-grape-400/50',
+    gold: 'bg-gold-400/15 text-gold-300 border-gold-400/40',
   }
-  return <span className={cx('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', tones[tone])}>{children}</span>
+  return <span className={cx('inline-flex items-center rounded-full border px-2.5 py-px text-xs font-bold whitespace-nowrap', tones[tone])}>{children}</span>
 }
 
 // ── 창 ──────────────────────────────────────────────────────────────────
@@ -232,18 +236,18 @@ export function Modal({ title, onClose, children, footer, wide }: {
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-ink-600 bg-ink-850 shadow-2xl sm:rounded-2xl',
+          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-2 border-ink-500 bg-ink-850 shadow-2xl sm:rounded-3xl',
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
         )}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-ink-700 px-5 py-4">
-          <h2 id={titleId} className="text-base font-bold text-white">{title}</h2>
+        <div className="flex items-center justify-between gap-3 border-b-2 border-ink-700 px-5 py-4">
+          <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-base font-extrabold text-white"><Star /><span className="min-w-0">{title}</span></h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="rounded-md p-1.5 text-ink-300 hover:bg-ink-700 hover:text-white">
             <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5L5 15" /></svg>
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-ink-700 px-5 py-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t-2 border-ink-700 px-5 py-3.5">{footer}</div>}
       </div>
     </div>
   )
@@ -339,15 +343,19 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           )}
         </Modal>
       )}
+      {/* 성공 알림("저장했습니다" 등)은 화면에 띄우지 않는다. 결과는 화면이 바뀌는 것으로 보이고, 화면 낭독기에는 이 줄로 전한다 */}
+      <div className="sr-only" aria-live="polite">
+        {toasts.filter((t) => t.tone === 'ok').map((t) => <div key={t.id} role="status">{t.text}</div>)}
+      </div>
+      {/* 화면에 보이는 것: 오류와, 사용자가 알아야 하는 안내(창이 막힘 등) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
-        {toasts.map((t) => (
+        {toasts.filter((t) => t.tone !== 'ok').map((t) => (
           <div
             key={t.id}
             role={t.tone === 'error' ? 'alert' : 'status'}
             style={{ animation: 'toast-in 0.18s ease-out' }}
             className={cx(
-              'pointer-events-auto max-w-md rounded-lg border px-4 py-2.5 text-sm shadow-xl',
-              t.tone === 'ok' && 'border-emerald-500/40 bg-emerald-950 text-emerald-100',
+              'pointer-events-auto max-w-md rounded-xl border-2 px-4 py-2.5 text-sm font-medium shadow-xl',
               t.tone === 'info' && 'border-ink-500 bg-ink-800 text-ink-100',
               t.tone === 'error' && 'border-red-500/50 bg-red-950 text-red-100',
             )}

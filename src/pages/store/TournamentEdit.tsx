@@ -94,7 +94,7 @@ function ClockList({ tournamentId, designs }: { tournamentId: string; designs: D
     <Card className="p-5">
       <h2 className="text-base font-bold text-white">클락</h2>
       <p className="mt-1 text-sm text-ink-300">같은 게임을 여러 테이블에서 따로 진행할 때 클락을 추가하세요 (예: TABLE A, TABLE B). 각 클락은 시간을 따로 조작합니다.</p>
-      <ul className="mt-3 divide-y divide-ink-700 rounded-lg border border-ink-700">
+      <ul className="mt-3 divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
         {clocks.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5" data-testid="tournament-clock">
             <Input
@@ -165,7 +165,7 @@ function BreakVideoFields({ value, videos, onChange }: { value: BreakVideoSettin
       </Field>
 
       {value.mode !== 'none' && videos.length === 0 && (
-        <p className="rounded-lg border border-ink-600 bg-ink-900 px-4 py-3 text-sm text-ink-200">
+        <p className="rounded-xl border-2 border-ink-600 bg-ink-900 px-4 py-3 text-sm text-ink-200">
           등록한 영상이 없습니다. <Link to="/store/videos" className="font-semibold text-gold-300 hover:underline">브레이크 영상 관리</Link>에서 먼저 영상을 등록해 주세요.
         </p>
       )}
@@ -185,7 +185,7 @@ function BreakVideoFields({ value, videos, onChange }: { value: BreakVideoSettin
             틀 영상 {value.mode === 'sequence' ? '(위에서부터 브레이크마다 하나씩, 끝나면 처음부터)' : '(이 중에서 브레이크마다 하나)'}
           </span>
           {chosen.length === 0 && <p className="mb-2 text-sm text-ink-400">아래에서 영상을 추가해 주세요.</p>}
-          <ol className="divide-y divide-ink-700 rounded-lg border border-ink-700 empty:hidden">
+          <ol className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700 empty:hidden">
             {chosen.map((id, index) => {
               const v = byId.get(id)!
               return (
@@ -198,7 +198,7 @@ function BreakVideoFields({ value, videos, onChange }: { value: BreakVideoSettin
                       <button type="button" aria-label="아래로" disabled={index === chosen.length - 1} onClick={() => move(index, 1)} className="rounded px-1.5 text-ink-300 hover:bg-ink-700 disabled:opacity-25">↓</button>
                     </>
                   )}
-                  <button type="button" onClick={() => setIds(chosen.filter((x) => x !== id))} className="rounded-md border border-ink-600 px-2 py-1 text-xs whitespace-nowrap text-ink-200 hover:bg-ink-700">빼기</button>
+                  <button type="button" onClick={() => setIds(chosen.filter((x) => x !== id))} className="rounded-lg border-2 border-ink-600 px-2 py-1 text-xs whitespace-nowrap text-ink-200 hover:bg-ink-700">빼기</button>
                 </li>
               )
             })}

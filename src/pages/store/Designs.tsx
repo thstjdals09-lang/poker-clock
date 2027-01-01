@@ -20,7 +20,7 @@ export function TemplatePicker({ onClose, onPick }: { onClose(): void; onPick(id
       <ul className="grid gap-3 sm:grid-cols-2">
         {TEMPLATES.map((t) => (
           <li key={t.id}>
-            <button type="button" onClick={() => onPick(t.id)} className="block w-full rounded-xl border border-ink-600 p-2 text-left hover:border-gold-400" data-testid={`template-${t.id}`}>
+            <button type="button" onClick={() => onPick(t.id)} className="block w-full rounded-2xl border-2 border-ink-600 p-2 text-left hover:border-gold-400" data-testid={`template-${t.id}`}>
               <div className="aspect-video overflow-hidden rounded-lg"><ClockFace clock={clock} design={t.config} compact /></div>
               <p className="mt-2 text-sm font-bold text-white">{t.name}</p>
               <p className="text-xs text-ink-300">{t.description}</p>
@@ -85,7 +85,7 @@ export default function Designs() {
           {q.data.map((d) => {
             const isDefault = store.default_design_id === d.id
             return (
-              <li key={d.id} className="flex flex-col rounded-xl border border-ink-700 bg-ink-850 p-3" data-testid="design-card">
+              <li key={d.id} className="flex flex-col rounded-2xl border-2 border-ink-700 bg-ink-850 p-3" data-testid="design-card">
                 <Link to={`/store/designs/${d.id}`} className="block aspect-video overflow-hidden rounded-lg" aria-label={`${d.name} 편집`}>
                   <ClockFace clock={clock} design={sanitizeDesign(d.config)} compact />
                 </Link>

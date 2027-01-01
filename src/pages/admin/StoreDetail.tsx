@@ -86,7 +86,7 @@ function PromoModeration({ storeId }: { storeId: string }) {
       {q.error && !q.data ? <ErrorNote message={q.error} onRetry={() => void q.reload()} /> : !q.data ? <Loading /> : rows.length === 0 ? (
         <p className="rounded-lg border border-dashed border-ink-600 px-4 py-6 text-center text-sm text-ink-400">이 매장이 올린 홍보물이 없습니다.</p>
       ) : (
-        <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
+        <ul className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
           {rows.map((p) => {
             const meta = PROMO_STATE[promoState(p, today)]
             return (
@@ -261,7 +261,7 @@ export default function StoreDetail() {
         {store.accounts.length === 0 ? (
           <p className="rounded-lg border border-dashed border-ink-600 px-4 py-6 text-center text-sm text-amber-300">계정이 없어 이 매장은 로그인할 수 없습니다. 계정을 추가해 주세요.</p>
         ) : (
-          <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
+          <ul className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
             {store.accounts.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="account-row">
                 <div className="min-w-0 flex-1">

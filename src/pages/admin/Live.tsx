@@ -33,7 +33,7 @@ export default function Live() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {groups.map(([id, group]) => (
-            <section key={id} className="overflow-hidden rounded-xl border border-ink-700 bg-ink-850">
+            <section key={id} className="overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850">
               <h2 className="border-b border-ink-700 px-4 py-3 text-base font-bold text-white">{group.name}</h2>
               <ul className="divide-y divide-ink-700">
                 {group.clocks.map((c) => (

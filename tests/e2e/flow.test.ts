@@ -107,7 +107,8 @@ describe('화면 전체 흐름', () => {
     await page.getByRole('button', { name: '시간 일괄 설정' }).click()
     await dialog(page).locator('input').fill('1')
     await dialog(page).getByRole('button', { name: '적용' }).click()
-    expect(await page.getByTestId('structure-summary').textContent()).toContain('레벨 3개 · 브레이크 1회 · 전체 13분')
+    // 적용 직후 한 박자 늦게 다시 그려질 수 있어 잠깐 기다리며 확인한다 (느린 CI 에서 한 번 어긋난 적이 있다)
+    await expect.poll(() => page.getByTestId('structure-summary').textContent(), { timeout: 5000 }).toContain('레벨 3개 · 브레이크 1회 · 전체 13분')
 
     // 레벨 번호를 고치면 그 순서로 옮겨진다 (3 → 1 → 다시 3)
     const numberOf = (row: Locator) => row.getByLabel('레벨 번호 (바꾸면 그 순서로 이동)')

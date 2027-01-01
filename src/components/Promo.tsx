@@ -13,10 +13,10 @@ const today = () => seoulDate(serverNow())
 
 /** 링크 모양의 버튼 (바깥 주소·다른 화면으로 가는 것은 button 이 아니라 a 로 둔다) */
 export const linkButton = (tone: 'gold' | 'plain' = 'plain') => cx(
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm whitespace-nowrap transition-colors',
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm whitespace-nowrap transition-colors',
   tone === 'gold'
-    ? 'bg-gold-400 font-semibold text-ink-950 hover:bg-gold-300'
-    : 'border border-ink-600 bg-ink-700 text-ink-100 hover:bg-ink-600',
+    ? 'sticker border-2 border-night bg-gold-400 font-bold text-night [--sticker:var(--gold-600)] hover:brightness-110'
+    : 'border-2 border-ink-600 bg-ink-800 font-medium text-ink-100 hover:border-ink-400 hover:bg-ink-700',
 )
 
 /** 이미지가 없거나 불러오지 못했을 때의 포스터 자리: 제목을 크게 적는다 */
@@ -24,7 +24,7 @@ function TextPoster({ title }: { title: string }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#3a2f12_0%,#171b20_55%,#0c0e11_100%)] p-3 text-center"
+      className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#3a3166_0%,#18282e_58%,#0d181c_100%)] p-3 text-center"
     >
       <span className="line-clamp-4 text-base leading-snug font-extrabold break-keep [overflow-wrap:anywhere] text-gold-300 sm:text-lg">{title}</span>
     </span>
@@ -49,13 +49,14 @@ export function PromoPoster({ promo, storeName, onOpen, className }: {
       type="button"
       onClick={onOpen}
       data-testid="promo-card"
+      data-theme="dark"
       aria-label={`${storeName ? `${storeName} ` : ''}${promo.title} 자세히 보기`}
-      className={cx('group relative block aspect-[3/4] w-full overflow-hidden rounded-xl border border-ink-700 bg-ink-850 text-left hover:border-gold-500/60', className)}
+      className={cx('group relative block aspect-[3/4] w-full overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850 text-left hover:border-gold-500/60', className)}
     >
       {image
         ? <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         : <TextPoster title={promo.title} />}
-      {ending && <span className="absolute top-1.5 left-1.5 rounded-full bg-red-500 px-2 py-0.5 font-num text-[11px] font-semibold text-white">{ending}</span>}
+      {ending && <span className="absolute top-1.5 left-1.5 rounded-full border-2 border-night bg-pink-400 px-2 py-px font-num text-[11px] font-semibold text-night">{ending}</span>}
       <span className="absolute inset-x-0 bottom-0 block bg-gradient-to-t from-black/95 via-black/70 to-transparent px-2.5 pt-8 pb-2">
         {storeName && <span className="block truncate text-[11px] font-semibold text-gold-300">{storeName}</span>}
         {image && <span className="block truncate text-sm font-bold text-white">{promo.title}</span>}

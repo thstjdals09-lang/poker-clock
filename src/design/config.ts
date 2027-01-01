@@ -3,7 +3,7 @@
 // 손님 화면에도 그대로 전달되므로, 쓰기 전에 항상 sanitizeDesign 으로 검증한다
 // (정해진 항목·색 형식·범위만 통과시켜 저장된 값이 화면 스타일에 그대로 끼어들지 못하게 한다).
 
-export const TEMPLATE_IDS = ['classic', 'broadcast', 'minimal', 'casino', 'custom'] as const
+export const TEMPLATE_IDS = ['hunter', 'classic', 'broadcast', 'minimal', 'casino', 'custom'] as const
 export type TemplateId = (typeof TEMPLATE_IDS)[number]
 
 export const LAYOUT_IDS = ['center', 'focus', 'blinds', 'split', 'mirror', 'sidebar', 'lower'] as const
@@ -29,7 +29,7 @@ export interface FontInfo {
 const KOREAN = `'Pretendard Variable', Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`
 
 export const FONTS: Record<FontId, FontInfo> = {
-  sans: { label: '고딕 (기본)', stack: `system-ui, -apple-system, 'Segoe UI', Roboto, ${KOREAN}`, weight: 700, digit: 0.6 },
+  sans: { label: '고딕 (기본)', stack: KOREAN, weight: 700, digit: 0.66 },
   condensed: { label: '좁은 고딕 (방송)', stack: `'Oswald', 'Arial Narrow', ${KOREAN}`, weight: 600, digit: 0.5 },
   poster: { label: '포스터', stack: `'Bebas Neue', 'Oswald', Impact, ${KOREAN}`, weight: 400, digit: 0.44 },
   mono: { label: '고정폭', stack: `'Roboto Mono', Consolas, 'Courier New', monospace, ${KOREAN}`, weight: 600, digit: 0.62 },
@@ -176,6 +176,19 @@ export interface TemplateInfo {
 
 export const TEMPLATES: TemplateInfo[] = [
   {
+    id: 'hunter',
+    name: '오버레이 헌터',
+    description: '로고의 검정 바탕에 주황과 보라, 크림색 글자. 기본 모습',
+    config: {
+      ...BASE, template: 'hunter', layout: 'center',
+      bgMode: 'radial', bgColor: '#2a2350', bgColor2: '#091114',
+      titleFont: 'sans', blindsFont: 'condensed', timerFont: 'condensed',
+      textColor: '#ebe3cd', mutedColor: '#a7b1ab', accentColor: '#f0a23a', timerColor: '#fff8e8', blindsColor: '#f6c177',
+      panelColor: '#091114', panelOpacity: 0.55, borderWidth: 3, borderColor: '#776ca6', radius: 3,
+      animation: 'pulse', warnColor: '#e197b8', breakColor: '#69cef4',
+    },
+  },
+  {
     id: 'classic',
     name: '클래식 포커',
     description: '녹색 펠트와 금색. 오프라인 매장에 익숙한 모습',
@@ -242,7 +255,7 @@ export function templateConfig(id: TemplateId): DesignConfig {
 }
 
 /** 디자인을 정하지 않은 클락에 쓰는 기본 모습 */
-export const DEFAULT_DESIGN: DesignConfig = templateConfig('classic')
+export const DEFAULT_DESIGN: DesignConfig = templateConfig('hunter')
 
 const COLOR = /^#[0-9a-fA-F]{6}$/
 // 저장소 경로: {매장 id}/파일. 주소나 스타일 문법이 끼어들 수 없는 글자만 허용한다.

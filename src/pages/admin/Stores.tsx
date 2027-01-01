@@ -66,7 +66,7 @@ export function IssuedAccount({ loginId, password, onClose }: { loginId: string;
   return (
     <Modal title="계정을 발급했습니다" onClose={onClose} footer={<><Button onClick={() => void copy()}>복사</Button><Button variant="primary" onClick={onClose}>확인</Button></>}>
       <p className="text-sm text-ink-200">아래 정보를 매장에 전달해 주세요. <strong className="text-gold-300">비밀번호는 이 창을 닫으면 다시 볼 수 없습니다.</strong></p>
-      <pre className="mt-3 select-all rounded-lg border border-ink-600 bg-ink-900 p-3 font-mono text-sm text-white" data-testid="issued-account">{text}</pre>
+      <pre className="mt-3 select-all rounded-xl border-2 border-ink-600 bg-ink-900 p-3 font-mono text-sm text-white" data-testid="issued-account">{text}</pre>
     </Modal>
   )
 }
@@ -156,7 +156,7 @@ export default function Stores() {
               ['지금 진행 중인 클락', totals.live],
               ['누적 토너먼트', totals.tournaments],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-ink-700 bg-ink-850 px-4 py-3">
+              <div key={label} className="rounded-2xl border-2 border-ink-700 bg-ink-850 px-4 py-3">
                 <dt className="text-xs text-ink-300">{label}</dt>
                 <dd className="mt-1 font-num text-2xl font-semibold text-white">{value}</dd>
               </div>
@@ -166,7 +166,7 @@ export default function Stores() {
           {stores.length === 0 ? (
             <EmptyState title="아직 매장이 없습니다" description="새 매장을 발급하면 매장 운영자가 로그인해 토너먼트를 만들 수 있습니다." action={<Button variant="primary" onClick={() => setCreating(true)}>새 매장 발급</Button>} />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-ink-700">
+            <div className="overflow-x-auto rounded-2xl border-2 border-ink-700">
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="bg-ink-850 text-xs text-ink-300">
                   <tr>

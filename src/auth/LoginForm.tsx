@@ -1,6 +1,7 @@
 // 로그인 화면 (매장용·관리자용이 같은 모양, 받는 계정만 다르다).
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
+import { Emblem, ThemeToggle } from '../components/Brand'
 import { Button, Field, Input } from '../components/ui'
 import { messageOf } from '../lib/api'
 import { useAuth, type Role } from './AuthProvider'
@@ -36,16 +37,17 @@ export function LoginForm({ role }: { role: Role }) {
 
   const admin = role === 'super_admin'
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 py-10">
+    <div className="relative flex min-h-dvh items-center justify-center px-4 py-10">
+      <ThemeToggle className="absolute top-4 right-4" />
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <span aria-hidden="true" className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-gold-400 text-2xl font-black text-ink-950">♠</span>
-          <h1 className="text-xl font-bold text-white">{admin ? '관리자 로그인' : '매장 로그인'}</h1>
+          <Emblem className="mx-auto mb-4 w-56" />
+          <h1 className="text-xl font-extrabold tracking-tight text-white">{admin ? '관리자 로그인' : '매장 로그인'}</h1>
           <p className="mt-1 text-sm text-ink-300">
             {admin ? '서비스 관리자 전용 화면입니다.' : '발급받은 매장 아이디와 비밀번호로 로그인해 주세요.'}
           </p>
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-ink-700 bg-ink-850 p-5" noValidate>
+        <form onSubmit={submit} className="space-y-4 rounded-3xl border-2 border-ink-600 bg-ink-850 p-5" noValidate>
           <Field label="아이디">
             <Input
               value={loginId}
@@ -80,7 +82,7 @@ export function LoginForm({ role }: { role: Role }) {
           {admin && ' 화면을 이용해 주세요.'}
         </p>
         <p className="mt-2 text-center text-xs">
-          <Link to="/" className="text-ink-400 underline underline-offset-2 hover:text-ink-200">토너먼트 현황 보기 (손님 화면)</Link>
+          <Link to="/" className="text-ink-400 underline underline-offset-2 hover:text-ink-200">매장과 오늘의 게임 보기 (손님 화면)</Link>
         </p>
       </div>
     </div>

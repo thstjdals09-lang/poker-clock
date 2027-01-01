@@ -34,7 +34,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
     <div>
       <span className="mb-1.5 block text-sm font-medium text-ink-200">{label}</span>
       <div className="flex items-center gap-2">
-        <input type="color" value={value} aria-label={`${label} 고르기`} onChange={(e) => onChange(e.target.value)} className="h-10 w-12 flex-none cursor-pointer rounded-lg border border-ink-600 bg-ink-900 p-1" />
+        <input type="color" value={value} aria-label={`${label} 고르기`} onChange={(e) => onChange(e.target.value)} className="h-10 w-12 flex-none cursor-pointer rounded-xl border-2 border-ink-600 bg-ink-900 p-1" />
         <Input
           value={text ?? value}
           maxLength={7}
@@ -171,7 +171,7 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         {/* 미리보기: 좁은 화면에서는 위에, 넓은 화면에서는 오른쪽에 붙어 있다 */}
         <div className="xl:order-2">
-          <div className="sticky top-[104px] z-10 space-y-2 rounded-xl border border-ink-700 bg-ink-900 p-2 lg:top-3">
+          <div className="sticky top-[104px] z-10 space-y-2 rounded-2xl border-2 border-ink-700 bg-ink-900 p-2 lg:top-3">
             <div className={cx('mx-auto overflow-hidden rounded-lg', tall ? 'aspect-[9/16] max-h-[60dvh]' : 'aspect-video')} data-testid="design-preview">
               <ClockFace clock={clock} design={config} />
             </div>
@@ -188,7 +188,7 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
                 </button>
               ))}
               <span className="flex-1" />
-              <button type="button" onClick={() => setTall((v) => !v)} className="rounded-md border border-ink-600 px-2.5 py-1.5 text-xs text-ink-200 hover:bg-ink-800">
+              <button type="button" onClick={() => setTall((v) => !v)} className="rounded-lg border-2 border-ink-600 px-2.5 py-1.5 text-xs text-ink-200 hover:bg-ink-800">
                 {tall ? '가로 화면으로' : '세로 화면(휴대폰)으로'}
               </button>
             </div>
@@ -421,7 +421,7 @@ export function TournamentDesign() {
       previewName={t.name}
       fresh={!has}
       note={
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-ink-600 bg-ink-850 px-4 py-2.5 text-sm text-ink-200">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-ink-600 bg-ink-850 px-4 py-2.5 text-sm text-ink-200">
           <span className="min-w-0 flex-1">이 게임에만 적용되는 디자인입니다. 저장하면 토너먼트 설정에서 고른 디자인보다 먼저 쓰입니다.</span>
           {has && <Button size="sm" variant="danger" busy={busy} onClick={() => void clear()}>전용 디자인 지우기</Button>}
         </div>

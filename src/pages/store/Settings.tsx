@@ -169,7 +169,7 @@ function GuestLinks() {
         {links.map((l) => (
           <li key={l.url} className="flex flex-wrap items-center gap-2">
             <span className="w-36 flex-none text-sm text-ink-200">{l.label}</span>
-            <input readOnly value={l.url} aria-label={l.label} onFocus={(e) => e.target.select()} className="h-9 min-w-0 flex-1 rounded-md border border-ink-600 bg-ink-900 px-2 font-mono text-xs text-ink-100" />
+            <input readOnly value={l.url} aria-label={l.label} onFocus={(e) => e.target.select()} className="h-9 min-w-0 flex-1 rounded-lg border-2 border-ink-600 bg-ink-900 px-2 font-mono text-xs text-ink-100" />
             <Button size="sm" onClick={() => void copy(l.url)}>복사</Button>
             <a href={l.url} target="_blank" rel="noreferrer" className="text-sm text-gold-300 hover:underline">열기</a>
           </li>

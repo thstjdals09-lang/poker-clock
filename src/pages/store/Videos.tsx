@@ -240,7 +240,7 @@ function PreviewDialog({ video, onClose }: { video: VideoRow; onClose(): void })
   const src = assetUrl('videos', video.storage_path)
   return (
     <Modal title={video.title} onClose={onClose} wide>
-      <div className="aspect-video overflow-hidden rounded-lg bg-black">
+      <div data-theme="dark" className="aspect-video overflow-hidden rounded-lg bg-black">
         {video.source === 'youtube' ? (
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${video.youtube_id}?rel=0&playsinline=1`}
@@ -338,10 +338,10 @@ export default function Videos() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {q.data!.map((v) => (
-            <li key={v.id} className={`flex flex-col gap-3 rounded-xl border border-ink-700 bg-ink-850 p-3 ${v.is_enabled ? '' : 'opacity-70'}`} data-testid="video-card">
+            <li key={v.id} className={`flex flex-col gap-3 rounded-2xl border-2 border-ink-700 bg-ink-850 p-3 ${v.is_enabled ? '' : 'opacity-70'}`} data-testid="video-card">
               <button type="button" className="group relative block" onClick={() => setPreview(v)} aria-label={`${v.title} 미리 보기`}>
                 <Thumb video={v} />
-                <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/0 text-3xl text-white/0 transition group-hover:bg-black/45 group-hover:text-white">▶</span>
+                <span data-theme="dark" className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/0 text-3xl text-white/0 transition group-hover:bg-black/45 group-hover:text-white">▶</span>
               </button>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-white" title={v.title}>{v.title}</p>

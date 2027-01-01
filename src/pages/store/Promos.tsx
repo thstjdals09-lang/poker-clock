@@ -110,7 +110,7 @@ function PromoDialog({ promo, topOrder, onClose, onSaved }: {
           <span className="mb-1.5 block text-sm font-medium text-ink-200">포스터 이미지 (선택)</span>
           <div className="mx-auto w-40 sm:w-full">
             {fileUrl && !fileError ? (
-              <div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-ink-700 bg-ink-850">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850">
                 <img src={fileUrl} alt="고른 이미지 미리 보기" className="absolute inset-0 size-full object-cover" data-testid="promo-file-preview" />
               </div>
             ) : (
@@ -248,7 +248,7 @@ export default function Promos() {
             const meta = PROMO_STATE[state]
             const period = periodLabel(p)
             return (
-              <li key={p.id} className={`flex min-w-0 gap-4 rounded-xl border border-ink-700 bg-ink-850 p-3 ${state === 'live' ? '' : 'opacity-80'}`} data-testid="promo-row" data-state={state}>
+              <li key={p.id} className={`flex min-w-0 gap-4 rounded-2xl border-2 border-ink-700 bg-ink-850 p-3 ${state === 'live' ? '' : 'opacity-80'}`} data-testid="promo-row" data-state={state}>
                 <div className="w-24 flex-none sm:w-28"><PromoPoster promo={p} onOpen={() => setPreview(p)} /></div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="min-w-0">

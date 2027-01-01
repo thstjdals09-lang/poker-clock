@@ -48,7 +48,7 @@ function Picker({ clocks, selected, onClose, onApply }: { clocks: ClockData[]; s
       {clocks.length === 0 ? (
         <p className="text-sm text-ink-400">클락이 없습니다. 토너먼트를 먼저 만들어 주세요.</p>
       ) : (
-        <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
+        <ul className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
           {clocks.map((c) => (
             <li key={c.id}>
               <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-ink-800">
@@ -121,7 +121,7 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
       {layouts.length === 0 ? (
         <p className="text-sm text-ink-400">아직 없습니다.</p>
       ) : (
-        <ul className="divide-y divide-ink-700 rounded-lg border border-ink-700">
+        <ul className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
           {layouts.map((l) => (
             <li key={l.id} className="flex items-center gap-2 px-3 py-2" data-testid="layout-row">
               <span className="min-w-0 flex-1">
@@ -269,8 +269,8 @@ export default function StoreMulti() {
                       clock={c}
                       leading={
                         <div className="flex flex-none flex-col gap-1">
-                          <button type="button" aria-label={`${title} 앞으로 옮기기`} disabled={index === 0} onClick={() => move(c.id, -1)} className="flex size-7 items-center justify-center rounded-md border border-ink-600 text-xs text-ink-100 hover:bg-ink-700 disabled:opacity-30">▲</button>
-                          <button type="button" aria-label={`${title} 뒤로 옮기기`} disabled={index === shown.length - 1} onClick={() => move(c.id, 1)} className="flex size-7 items-center justify-center rounded-md border border-ink-600 text-xs text-ink-100 hover:bg-ink-700 disabled:opacity-30">▼</button>
+                          <button type="button" aria-label={`${title} 앞으로 옮기기`} disabled={index === 0} onClick={() => move(c.id, -1)} className="flex size-7 items-center justify-center rounded-lg border-2 border-ink-600 text-xs text-ink-100 hover:bg-ink-700 disabled:opacity-30">▲</button>
+                          <button type="button" aria-label={`${title} 뒤로 옮기기`} disabled={index === shown.length - 1} onClick={() => move(c.id, 1)} className="flex size-7 items-center justify-center rounded-lg border-2 border-ink-600 text-xs text-ink-100 hover:bg-ink-700 disabled:opacity-30">▼</button>
                         </div>
                       }
                       trailing={

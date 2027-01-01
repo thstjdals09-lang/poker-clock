@@ -16,8 +16,12 @@ export function launch(extraArgs: string[] = []): Promise<Browser> {
 
 export const appUrl = (path: string) => `${stack().url}/#${path}`
 
-export async function newPage(browser: Browser, viewport = { width: 1366, height: 768 }): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
-  const context = await browser.newContext({ viewport, locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+/**
+ * 새 창. 기기의 화면 모드는 다크로 둔다 (앱은 고른 적이 없으면 기기 설정을 따른다).
+ * 라이트 모드 점검은 theme.test.ts 가 colorScheme 을 'light' 로 주어 따로 한다.
+ */
+export async function newPage(browser: Browser, viewport = { width: 1366, height: 768 }, colorScheme: 'dark' | 'light' = 'dark'): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
+  const context = await browser.newContext({ viewport, locale: 'ko-KR', timezoneId: 'Asia/Seoul', colorScheme })
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`))
@@ -119,3 +123,51 @@ export const faces = async (page: Page): Promise<FaceReport[]> => {
   await settle(page)
   return page.evaluate(FACE_CHECK) as Promise<FaceReport[]>
 }
+
+// ── 글자 대비 점검 ──
+/**
+ * 화면에 보이는 글자마다 글자색과 그 뒤 바탕색의 대비를 잰다 (WCAG 대비 비율).
+ * 바탕은 조상들의 배경색을 차례로 겹쳐 구한다. 그림·그러데이션 위의 글자, 흐리게 꺼 둔 것(opacity)은 재지 않는다.
+ * 돌려주는 것: 기준(min)에 못 미치는 글자 목록.
+ */
+export const lowContrast = (page: Page, min = 3) => page.evaluate(`((min) => {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const parse = (color) => {
+    ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1)
+    const d = ctx.getImageData(0, 0, 1, 1).data
+    return [d[0], d[1], d[2], d[3] / 255]
+  }
+  const over = (top, under) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)).concat(1) }
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+  const bad = []
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const seen = new Set()
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim()
+    const el = node.parentElement
+    if (!text || !el || seen.has(el)) continue
+    seen.add(el)
+    const rect = el.getBoundingClientRect()
+    if (rect.width < 2 || rect.height < 2) continue
+    const style = getComputedStyle(el)
+    if (style.visibility === 'hidden' || style.display === 'none') continue
+    // 조상을 올라가며 배경을 모은다. 그림이나 흐림이 끼면 잴 수 없으므로 건너뛴다
+    const layers = []; let skip = false
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a)
+      if (Number(s.opacity) < 1 || s.backgroundImage !== 'none' && a !== document.body || a.tagName === 'OPTION') { skip = true; break }
+      if (a.closest('[data-testid="clock-face"], [data-testid="promo-card"]')) { skip = true; break }
+      layers.push(parse(s.backgroundColor))
+      if (layers[layers.length - 1][3] >= 0.999) break
+    }
+    if (skip) continue
+    let bg = parse(getComputedStyle(document.documentElement).backgroundColor)
+    for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg)
+    const fg = over(parse(style.color), bg)
+    const l1 = lum(fg), l2 = lum(bg)
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+    if (ratio < min) bad.push(ratio.toFixed(2) + ' ' + el.tagName.toLowerCase() + '.' + String(el.className).slice(0, 60) + ' «' + text.slice(0, 24) + '»')
+  }
+  return bad
+})(${min})`) as Promise<string[]>

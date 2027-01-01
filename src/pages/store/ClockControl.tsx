@@ -222,7 +222,7 @@ function LevelList({ clock }: { clock: ClockData }) {
                 type="button"
                 disabled={busy || !active || !clock.allow_manual}
                 onClick={() => void jump(i, seg)}
-                className="flex-none rounded-md border border-ink-600 px-2 py-1 text-xs text-ink-200 hover:bg-ink-700 disabled:opacity-30"
+                className="flex-none rounded-lg border-2 border-ink-600 px-2 py-1 text-xs text-ink-200 hover:bg-ink-700 disabled:opacity-30"
               >
                 이동
               </button>
@@ -272,7 +272,7 @@ function EventLog({ clock }: { clock: ClockData }) {
             {e.actor_name && <span className="ml-2 text-xs text-ink-400">{e.actor_name}</span>}
           </span>
           {e.restorable && !e.undone_at && e.kind !== 'create' && (
-            <button type="button" disabled={busy} onClick={() => void restore(e)} className="flex-none rounded-md border border-ink-600 px-2 py-1 text-xs text-ink-200 hover:bg-ink-700 disabled:opacity-30">
+            <button type="button" disabled={busy} onClick={() => void restore(e)} className="flex-none rounded-lg border-2 border-ink-600 px-2 py-1 text-xs text-ink-200 hover:bg-ink-700 disabled:opacity-30">
               이 시점으로
             </button>
           )}
@@ -355,11 +355,11 @@ export default function ClockControl() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
-          <div className="aspect-video overflow-hidden rounded-xl border border-ink-700" data-testid="control-preview">
+          <div className="aspect-video overflow-hidden rounded-2xl border-2 border-ink-700" data-testid="control-preview">
             <ClockFace clock={clock} alerts />
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-400">
-            <AlertSoundButton className="rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-100 hover:bg-ink-700" />
+            <AlertSoundButton className="rounded-xl border-2 border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-ink-100 hover:bg-ink-700" />
             <span className="min-w-0 flex-1 basis-56">레벨이 바뀌거나 브레이크가 시작·종료되면 화면 위에 알림 띠가 뜹니다. 소리는 기기마다 따로 켭니다 (TV 화면에서도 한 번 눌러 켜 주세요).</span>
           </div>
           <ShareLinks clock={clock} />

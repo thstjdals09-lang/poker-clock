@@ -61,7 +61,7 @@ function GroupDialog({ group, groups, onClose, onSaved }: { group: GroupRow | nu
           {feed.clocks.length === 0 ? (
             <p className="text-sm text-ink-400">클락이 없습니다. 토너먼트를 먼저 만들어 주세요.</p>
           ) : (
-            <ul className="max-h-72 divide-y divide-ink-700 overflow-y-auto rounded-lg border border-ink-700">
+            <ul className="max-h-72 divide-y divide-ink-700 overflow-y-auto rounded-xl border-2 border-ink-700">
               {feed.clocks.map((c) => {
                 const other = c.group_id && c.group_id !== group?.id ? groupName(c.group_id) : undefined
                 return (

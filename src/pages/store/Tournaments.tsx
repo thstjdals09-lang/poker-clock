@@ -114,7 +114,7 @@ export default function Tournaments() {
         actions={<Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link>}
       />
 
-      <div className="mb-4 flex gap-1 rounded-lg border border-ink-600 bg-ink-900 p-0.5 sm:w-fit" role="tablist">
+      <div className="mb-4 flex gap-1 rounded-xl border-2 border-ink-600 bg-ink-900 p-0.5 sm:w-fit" role="tablist">
         {([['open', '운영 목록'], ['archived', `보관함 (${archivedCount})`]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={cx('h-9 flex-1 rounded-md px-4 text-sm font-medium whitespace-nowrap', tab === id ? 'bg-ink-600 text-white' : 'text-ink-300 hover:text-white')}>
@@ -137,7 +137,7 @@ export default function Tournaments() {
           {rows.map((t) => {
             const clocks = feed.clocks.filter((c) => c.tournament_id === t.id)
             return (
-              <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3" data-testid="tournament-row">
+              <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink-700 bg-ink-850 px-4 py-3" data-testid="tournament-row">
                 <div className="min-w-0 flex-1 basis-60">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link to={`/store/tournaments/${t.id}`} className="truncate text-base font-bold text-white hover:text-gold-300">{t.name}</Link>

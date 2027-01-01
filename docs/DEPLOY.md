@@ -9,7 +9,7 @@
 
 | 부분 | 상태 |
 |---|---|
-| 서버 | **올렸다.** Supabase 프로젝트 `poker-clock` (ref `wtuoxrqwshgqmnhhrffj`, 서울, 조직 `cookierun-crumble-guide`, 무료 요금제). 마이그레이션 8개(8번째는 홍보물·매장 안내 정보), 계정 발급 함수, 가입 끄기, 첫 최고 관리자까지 끝났고 `npm run verify:remote` 9가지가 모두 정상이다. 매장 3곳(`store-1` ~ `store-3`)을 발급했다 |
+| 서버 | **올렸다.** Supabase 프로젝트 `poker-clock` (ref `wtuoxrqwshgqmnhhrffj`, 서울, 조직 `cookierun-crumble-guide`, 무료 요금제). 마이그레이션 9개(8번째는 홍보물·매장 안내 정보, 9번째는 서비스 이름), 계정 발급 함수, 가입 끄기, 첫 최고 관리자까지 끝났고 `npm run verify:remote` 9가지가 모두 정상이다. 매장 3곳(`store-1` ~ `store-3`)을 발급했다 |
 | 화면 | **올렸다.** GitHub Pages: <https://thstjdals09-lang.github.io/poker-clock/> (사용자 결정). 무료 계정의 조건이라 저장소를 공개로 바꿨다. 공개 전에 커밋 기록에 비밀 값이 없는지 확인했다. 올린 뒤 실제 주소에서 손님 첫 화면·매장 화면·관리자 로그인을 확인했다 |
 
 - 화면을 다시 올릴 때: GitHub 의 Actions → Deploy → Run workflow (또는 `gh workflow run deploy-pages.yml`). 코드를 푸시한다고 저절로 올라가지는 않는다.

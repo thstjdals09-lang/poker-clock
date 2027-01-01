@@ -48,7 +48,7 @@ export default function Settings() {
     <div>
       <PageHeader title="서비스 설정" description="모든 매장과 손님 화면에 적용됩니다." />
       <Card className="max-w-2xl space-y-5 p-5">
-        <Field label="서비스 이름" hint="손님 화면 맨 위에 표시됩니다. 비워 두면 “포커 토너먼트 클락”으로 표시됩니다.">
+        <Field label="서비스 이름" hint="손님 화면의 브라우저 탭 제목에 쓰이고, 넓은 화면에서는 로고 옆에 함께 적힙니다. OVERLAY HUNTER 그대로이거나 비워 두면 로고만 보입니다.">
           <Input value={form.site_name} maxLength={40} onChange={(e) => setForm({ ...form, site_name: e.target.value })} />
         </Field>
         <Field label="공지" hint="손님 첫 화면 위쪽에 표시됩니다. 비워 두면 표시하지 않습니다.">

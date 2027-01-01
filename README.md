@@ -1,10 +1,11 @@
-# POKER CLOCK — 멀티매장 토너먼트 클락
+# OVERLAY HUNTER — 멀티매장 토너먼트 클락
 
 여러 홀덤 매장이 하나의 서비스에서 각자 토너먼트 클락을 운영하고, 손님은 로그인 없이 모든 매장의 진행 상황을 실시간으로 보는 플랫폼.
 
 - 계획과 설계: [docs/PLAN.md](docs/PLAN.md)
 - 진행 상황: [docs/PROGRESS.md](docs/PROGRESS.md)
 - 시험 방법: [docs/TESTING.md](docs/TESTING.md)
+- 디자인(로고·색·다크/라이트 모드): [docs/DESIGN.md](docs/DESIGN.md)
 - 서비스 주소: <https://thstjdals09-lang.github.io/poker-clock/> · 배포 방법: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## 화면

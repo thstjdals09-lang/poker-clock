@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { ClockRow } from '../../components/ClockRow'
 import { PromoPoster, PromoViewer, linkButton } from '../../components/Promo'
 import { LiveNote } from '../../components/status'
+import { Star } from '../../components/Brand'
 import { Button, EmptyState, ErrorNote, Loading } from '../../components/ui'
 import { useClockFeed } from '../../data/hooks'
 import { cleanLinks, mapLinks, seoulDate, telHref } from '../../data/promos'
@@ -29,17 +30,17 @@ function StoreInfo({ store }: { store: PublicStore }) {
   const empty = !maps && store.phone.trim() === '' && store.hours.trim() === '' && links.length === 0
   return (
     <section aria-labelledby="store-info" data-testid="store-info">
-      <h2 id="store-info" className="mb-3 text-base font-bold text-white sm:text-lg">매장 정보</h2>
+      <h2 id="store-info" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg"><Star />매장 정보</h2>
       {empty ? (
         <p className="rounded-xl border border-dashed border-ink-600 px-4 py-6 text-center text-sm text-ink-400">매장에서 아직 안내 정보를 등록하지 않았습니다.</p>
       ) : (
-        <dl className="divide-y divide-ink-700 overflow-hidden rounded-xl border border-ink-700 bg-ink-850">
+        <dl className="divide-y divide-ink-700 overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850">
           {maps && (
             <InfoRow label="주소" testid="store-address">
               <p className="break-words">{store.address}</p>
               <p className="mt-2 flex flex-wrap gap-2">
-                <a href={maps.naver} target="_blank" rel="noopener noreferrer" className="rounded-md border border-ink-600 px-2.5 py-1 text-xs text-ink-100 hover:bg-ink-700">네이버 지도</a>
-                <a href={maps.kakao} target="_blank" rel="noopener noreferrer" className="rounded-md border border-ink-600 px-2.5 py-1 text-xs text-ink-100 hover:bg-ink-700">카카오맵</a>
+                <a href={maps.naver} target="_blank" rel="noopener noreferrer" className="rounded-lg border-2 border-ink-600 px-2.5 py-1 text-xs text-ink-100 hover:bg-ink-700">네이버 지도</a>
+                <a href={maps.kakao} target="_blank" rel="noopener noreferrer" className="rounded-lg border-2 border-ink-600 px-2.5 py-1 text-xs text-ink-100 hover:bg-ink-700">카카오맵</a>
               </p>
             </InfoRow>
           )}
@@ -111,13 +112,13 @@ export default function StorePage() {
 
         <div className="min-w-0 space-y-8">
           <section aria-labelledby="store-games" data-testid="store-games">
-            <h2 id="store-games" className="mb-3 text-base font-bold text-white sm:text-lg">
+            <h2 id="store-games" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg"><Star />
               오늘의 게임 <span className="ml-1 font-num text-sm font-normal text-ink-300">{feed.clocks.length}</span>
             </h2>
             {feed.clocks.length === 0 ? (
               <p className="rounded-xl border border-dashed border-ink-600 px-4 py-8 text-center text-sm text-ink-400">지금 열린 게임이 없습니다. 게임이 시작되면 이곳에 표시됩니다.</p>
             ) : (
-              <ul className="divide-y divide-ink-700 overflow-hidden rounded-xl border border-ink-700 bg-ink-850">
+              <ul className="divide-y divide-ink-700 overflow-hidden rounded-2xl border-2 border-ink-700 bg-ink-850">
                 {feed.clocks.map((c) => (
                   <li key={c.id}>
                     <Link to={`/c/${c.id}`} className="block hover:bg-ink-800" aria-label={`${c.name} ${c.label} 진행 상황 보기`}>
@@ -130,7 +131,7 @@ export default function StorePage() {
           </section>
 
           <section aria-labelledby="store-promos" data-testid="promo-section">
-            <h2 id="store-promos" className="mb-3 text-base font-bold text-white sm:text-lg">
+            <h2 id="store-promos" className="mb-3 flex items-center gap-2 text-base font-extrabold tracking-tight text-white sm:text-lg"><Star />
               이벤트 · 홍보 <span className="ml-1 font-num text-sm font-normal text-ink-300">{promos.length}</span>
             </h2>
             {promos.length === 0 ? (

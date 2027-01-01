@@ -262,7 +262,7 @@ export function BreakVideo({ video, loop, sound, controls, onEnded, onFailed, on
   const canFull = typeof document.documentElement.requestFullscreen === 'function'
 
   return (
-    <div ref={box} className="absolute inset-0 bg-black" data-testid="break-video" data-muted={muted ? '1' : '0'}>
+    <div ref={box} data-theme="dark" className="absolute inset-0 bg-black" data-testid="break-video" data-muted={muted ? '1' : '0'}>
       {video.source === 'youtube' ? (
         <YoutubePlayer video={video} loop={loop} sound={sound} onEnded={onEnded} onFailed={onFailed} onMuted={setMuted} register={register} />
       ) : (

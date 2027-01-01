@@ -1,5 +1,7 @@
 // 손님 화면의 틀. 로그인 없이 보는 화면이며 운영 기능은 하나도 들어 있지 않다.
+import { useEffect } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { BRAND_NAME, BrandLogo, CatSticker, CheckerStrip, ThemeToggle, Wordmark } from '../../components/Brand'
 import { cx } from '../../components/ui'
 import { useQuery } from '../../data/hooks'
 import type { SiteSettings } from '../../data/types'
@@ -12,30 +14,47 @@ export function useSiteSettings(): SiteSettings {
 }
 
 const link = ({ isActive }: { isActive: boolean }) =>
-  cx('rounded-md px-3 py-1.5 text-sm font-medium', isActive ? 'bg-ink-700 text-white' : 'text-ink-300 hover:text-white')
+  cx('rounded-full border-2 px-3.5 py-1 text-sm font-bold', isActive ? 'border-ink-500 bg-ink-800 text-white' : 'border-transparent text-ink-300 hover:text-white')
 
 export default function GuestLayout() {
   const settings = useSiteSettings()
-  const name = settings.site_name?.trim() || '포커 토너먼트 클락'
+  // 관리자가 정한 서비스 이름. 로고와 같은 이름이면 로고만 보이고, 다르게 정했으면 로고 옆에 함께 적는다
+  const name = settings.site_name?.trim() || BRAND_NAME
+  const custom = name.toUpperCase() !== BRAND_NAME
+  useEffect(() => {
+    document.title = custom ? `${name} · ${BRAND_NAME}` : `${BRAND_NAME} · 홀덤 매장과 오늘의 게임`
+  }, [name, custom])
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link to="/" className="flex min-w-0 items-center gap-2 text-base font-bold text-white">
-            <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-md bg-gold-400 text-sm font-black text-ink-950">♠</span>
-            <span className="truncate">{name}</span>
+      <header className="sticky top-0 z-30 bg-ink-950/92 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+          <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${name} 첫 화면`} data-testid="brand-home">
+            <BrandLogo />
+            {custom && <span className="hidden min-w-0 truncate border-l-2 border-ink-600 pl-3 text-sm font-bold text-ink-100 md:block">{name}</span>}
           </Link>
-          <nav className="flex flex-none items-center gap-1" aria-label="메뉴">
-            <NavLink to="/" end className={link}>전체 매장</NavLink>
-          </nav>
+          {/* 좁은 화면에서는 로고가 첫 화면으로 가는 버튼을 겸한다 */}
+          <div className="flex flex-none items-center gap-2">
+            <nav className="hidden items-center gap-1 sm:flex" aria-label="메뉴">
+              <NavLink to="/" end className={link}>전체 매장</NavLink>
+            </nav>
+            <ThemeToggle />
+          </div>
         </div>
+        <CheckerStrip className="opacity-80" />
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5">
         <Outlet />
       </main>
-      <footer className="border-t border-ink-800 px-4 py-4 text-center text-xs text-ink-400">
-        게임의 남은 시간은 서버 시각 기준으로 계산됩니다 · 이벤트 내용은 각 매장이 올린 것입니다 ·{' '}
-        <Link to="/store/login" className="underline decoration-ink-500 underline-offset-2 hover:text-ink-200">매장 관리자 로그인</Link>
+      <footer className="mt-8">
+        <CheckerStrip className="opacity-25" />
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-6 text-center text-xs text-ink-400">
+          <CatSticker className="w-20" />
+          <Wordmark className="h-[9px] text-gold-500" />
+          <p>
+            게임의 남은 시간은 서버 시각 기준으로 계산됩니다 · 이벤트 내용은 각 매장이 올린 것입니다 ·{' '}
+            <Link to="/store/login" className="underline decoration-ink-500 underline-offset-2 hover:text-ink-200">매장 관리자 로그인</Link>
+          </p>
+        </div>
       </footer>
     </div>
   )

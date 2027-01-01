@@ -73,7 +73,7 @@ function NumCell({ value, onCommit, max, decimals = 0, label, disabled, classNam
       }}
       onBlur={() => setText(null)}
       className={cx(
-        'h-9 w-full rounded-md border border-ink-600 bg-ink-900 px-2 text-right font-num text-sm text-white focus:border-gold-400 focus:outline-none disabled:opacity-40',
+        'h-9 w-full rounded-lg border-2 border-ink-600 bg-ink-900 px-2 text-right font-num text-sm text-white focus:border-gold-400 focus:outline-none disabled:opacity-40',
         className,
       )}
     />
@@ -448,7 +448,7 @@ export default function StructureEdit() {
                             if (Number.isInteger(next) && next >= 1 && next !== n) renumber(r.key, next)
                             else e.target.value = String(n)
                           }}
-                          className="h-9 w-14 rounded-md border border-ink-600 bg-ink-900 px-2 text-center font-num text-sm font-semibold text-gold-300 focus:border-gold-400 focus:outline-none"
+                          className="h-9 w-14 rounded-lg border-2 border-ink-600 bg-ink-900 px-2 text-center font-num text-sm font-semibold text-gold-300 focus:border-gold-400 focus:outline-none"
                         />
                       )}
                     </td>
@@ -460,7 +460,7 @@ export default function StructureEdit() {
                             onChange={(e) => patch(r.key, { video_id: e.target.value || null })}
                             aria-label="이 브레이크에 틀 영상"
                             title="이 브레이크에만 다른 영상을 틀 때 고릅니다"
-                            className="h-9 w-full min-w-40 rounded-md border border-ink-600 bg-ink-900 px-2 text-sm text-sky-100 focus:border-gold-400 focus:outline-none"
+                            className="h-9 w-full min-w-40 rounded-lg border-2 border-ink-600 bg-ink-900 px-2 text-sm text-sky-100 focus:border-gold-400 focus:outline-none"
                             data-testid="break-video-select"
                           >
                             <option value="">영상: 게임 설정 따름</option>
@@ -495,7 +495,7 @@ export default function StructureEdit() {
                         aria-label="설명"
                         placeholder={isBreak ? '예: 컬러업' : ''}
                         onChange={(e) => patch(r.key, { note: e.target.value })}
-                        className="h-9 w-full min-w-24 rounded-md border border-ink-600 bg-ink-900 px-2 text-sm text-white placeholder:text-ink-500 focus:border-gold-400 focus:outline-none"
+                        className="h-9 w-full min-w-24 rounded-lg border-2 border-ink-600 bg-ink-900 px-2 text-sm text-white placeholder:text-ink-500 focus:border-gold-400 focus:outline-none"
                       />
                     </td>
                     <td className={cx(cell, 'text-center')}>
@@ -503,7 +503,7 @@ export default function StructureEdit() {
                     </td>
                     <td className={cell}>
                       <div className="flex justify-end gap-1">
-                        <button type="button" onClick={() => duplicate(r.key)} disabled={rows.length >= MAX_ROWS} className="rounded-md border border-ink-600 px-2 py-1 text-xs whitespace-nowrap text-ink-200 hover:bg-ink-700 disabled:opacity-30">복사</button>
+                        <button type="button" onClick={() => duplicate(r.key)} disabled={rows.length >= MAX_ROWS} className="rounded-lg border-2 border-ink-600 px-2 py-1 text-xs whitespace-nowrap text-ink-200 hover:bg-ink-700 disabled:opacity-30">복사</button>
                         <button type="button" onClick={() => remove(r.key)} aria-label={`${index + 1}번째 행 삭제`} className="rounded-md border border-red-500/40 px-2 py-1 text-xs whitespace-nowrap text-red-300 hover:bg-red-500/15">삭제</button>
                       </div>
                     </td>

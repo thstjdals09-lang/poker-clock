@@ -5,6 +5,7 @@ import { useAuth, useMyStore } from '../../auth/AuthProvider'
 import { RequireRole } from '../../auth/RequireRole'
 import { LiveNote } from '../../components/status'
 import { useClockSend } from '../../components/ClockControls'
+import { BrandLogo, CatMark, CheckerStrip, ThemeToggle } from '../../components/Brand'
 import { Button, cx } from '../../components/ui'
 import type { ClockCommand } from '../../data/commands'
 import { useClockFeed, type Feed } from '../../data/hooks'
@@ -51,21 +52,30 @@ function Shell({ children }: { children: ReactNode }) {
 
   const item = ({ isActive }: { isActive: boolean }) =>
     cx(
-      'rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap',
-      isActive ? 'bg-gold-400/15 text-gold-300' : 'text-ink-200 hover:bg-ink-800 hover:text-white',
+      'rounded-xl border-2 px-3 py-1.5 text-sm font-semibold whitespace-nowrap',
+      isActive ? 'border-gold-400/60 bg-gold-400/15 text-gold-300' : 'border-transparent text-ink-200 hover:bg-ink-800 hover:text-white',
     )
 
   return (
     <StoreDataContext.Provider value={value}>
       <div className={cx('min-h-dvh', !windowed && 'lg:grid lg:grid-cols-[232px_1fr]')}>
-        {!windowed && <aside className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900 lg:h-dvh lg:border-r lg:border-b-0">
+        {!windowed && <aside className="sticky top-0 z-30 border-b-2 border-ink-700 bg-ink-900 lg:h-dvh lg:overflow-y-auto lg:border-r-2 lg:border-b-0">
+          {/* 넓은 화면: 옆줄 맨 위에 로고 */}
+          <div className="hidden lg:block">
+            <BrandLogo variant="stack" className="px-4 pt-4 pb-3" />
+            <CheckerStrip className="opacity-70" />
+          </div>
           <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:pb-4">
-            <div className="min-w-0">
-              <p className="truncate text-base font-bold text-white" data-testid="store-name">{store.name}</p>
-              <p className="truncate text-xs text-ink-300">{auth.user?.display_name || auth.user?.login_id}</p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <CatMark className="h-8 flex-none text-gold-400 lg:hidden" />
+              <div className="min-w-0">
+                <p className="truncate text-base font-extrabold text-white" data-testid="store-name">{store.name}</p>
+                <p className="truncate text-xs text-ink-300">{auth.user?.display_name || auth.user?.login_id}</p>
+              </div>
             </div>
             <div className="flex flex-none items-center gap-2 lg:mt-3">
-              <a href={`#/s/${store.slug}`} target="_blank" rel="noreferrer" className="rounded-md border border-ink-600 px-2.5 py-1.5 text-xs text-ink-200 hover:bg-ink-800">손님 화면</a>
+              <a href={`#/s/${store.slug}`} target="_blank" rel="noreferrer" className="rounded-lg border-2 border-ink-600 px-2.5 py-1 text-xs font-semibold text-ink-200 hover:border-ink-400 hover:bg-ink-800">손님 화면</a>
+              <ThemeToggle className="size-8" />
               <Button size="sm" variant="ghost" onClick={() => void auth.signOut()}>로그아웃</Button>
             </div>
           </div>
@@ -76,7 +86,7 @@ function Shell({ children }: { children: ReactNode }) {
         <main className="min-w-0 px-4 py-5 sm:px-6">
           <div className="mx-auto max-w-6xl">
             {!store.is_listed && (
-              <p className="mb-4 rounded-lg border border-ink-600 bg-ink-850 px-4 py-2 text-xs text-ink-300">
+              <p className="mb-4 rounded-xl border-2 border-ink-600 bg-ink-850 px-4 py-2 text-xs text-ink-300">
                 이 매장은 손님 화면의 전체 목록에 표시되지 않도록 설정돼 있습니다. (매장·계정 설정에서 바꿀 수 있습니다)
               </p>
             )}

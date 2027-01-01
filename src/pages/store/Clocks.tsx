@@ -5,6 +5,7 @@ import { ClockRow } from '../../components/ClockRow'
 import { QuickControls } from '../../components/ClockControls'
 import { Badge, Button, Card, EmptyState, ErrorNote, Loading, PageHeader } from '../../components/ui'
 import type { ClockData } from '../../data/types'
+import { ClockGroups } from './ClockGroups'
 import { useStoreData } from './StoreLayout'
 
 export default function Clocks() {
@@ -28,7 +29,7 @@ export default function Clocks() {
       <PageHeader
         title="클락 실행"
         description="게임을 누르면 조작 화면이 열립니다. 자주 쓰는 조작은 목록에서 바로 할 수 있습니다."
-        actions={<Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link>}
+        actions={<><Link to="/store/multi"><Button>멀티 클락</Button></Link><Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link></>}
       />
       {groups.length === 0 ? (
         <EmptyState
@@ -38,6 +39,7 @@ export default function Clocks() {
         />
       ) : (
         <div className="space-y-4">
+          <ClockGroups />
           {groups.map((clocks) => {
             const first = clocks[0]
             return (

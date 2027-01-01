@@ -43,3 +43,62 @@ export function seconds(text: string): number {
 
 /** 가로로 넘치는 내용이 없는지 (가로 스크롤이 생기면 안 된다) */
 export const overflowX = (page: Page) => page.evaluate('document.documentElement.scrollWidth - window.innerWidth') as Promise<number>
+
+// ── 클락 화면 점검 ──
+interface Box { x: number; y: number; w: number; h: number }
+
+/** 클락 화면 한 장 안의 글자 상자들: 화면 밖으로 나가거나 서로 겹치면 안 된다 */
+const FACE_CHECK = `(() => {
+  const faces = [...document.querySelectorAll('[data-testid="clock-face"]')]
+  return faces.map((face) => {
+    const f = face.getBoundingClientRect()
+    const pick = (sel) => [...face.querySelectorAll(sel)].map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left, y: r.top, w: r.width, h: r.height }
+    }).filter((b) => b.w > 0 && b.h > 0)
+    return {
+      face: { x: f.left, y: f.top, w: f.width, h: f.height },
+      // 서로 겹치면 안 되는 덩어리들
+      parts: [...pick('.face-head'), ...pick('.face-main > .face-block'), ...pick('.face-foot'), ...pick('.face-strip'), ...pick('.face-media')],
+      // 자기 상자 밖으로 나가면 안 되는 글자들
+      texts: [...pick('.face-title'), ...pick('.face-level'), ...pick('.face-timer'), ...pick('.face-blinds'), ...pick('.face-ante'), ...pick('.face-cell b'), ...pick('.face-brand')],
+      timer: pick('.face-timer')[0] ?? null,
+      // 글자가 잘려(…) 보이면 안 된다: 게임 이름·레벨·블라인드·아랫줄 값
+      // (타이머는 숫자마다 고정 폭 칸을 써서 이 방법으로는 잴 수 없다. 칸 밖으로 나가는지는 texts 에서 본다)
+      clipped: [...face.querySelectorAll('.face-title, .face-level, .face-blinds, .face-ante, .face-cell b')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className + ': ' + el.textContent),
+      inner: (() => { const el = face.querySelector('.face-in'); return { need: el.scrollHeight, have: el.clientHeight, needW: el.scrollWidth, haveW: el.clientWidth } })(),
+    }
+  })
+})()`
+
+export interface FaceReport { face: Box; parts: Box[]; texts: Box[]; timer: Box | null; clipped: string[]; inner: { need: number; have: number; needW: number; haveW: number } }
+
+export function faceProblems(reports: FaceReport[]): string[] {
+  const problems: string[] = []
+  const tol = 1.5
+  reports.forEach((r, n) => {
+    const inside = (b: Box, what: string) => {
+      if (b.x < r.face.x - tol || b.y < r.face.y - tol || b.x + b.w > r.face.x + r.face.w + tol || b.y + b.h > r.face.y + r.face.h + tol) {
+        problems.push(`클락 ${n + 1}: ${what} 이(가) 칸 밖으로 나감 ${JSON.stringify(b)} / 칸 ${JSON.stringify(r.face)}`)
+      }
+    }
+    r.parts.forEach((b, i) => inside(b, `덩어리 ${i}`))
+    r.texts.forEach((b, i) => inside(b, `글자 ${i}`))
+    for (let i = 0; i < r.parts.length; i++) {
+      for (let j = i + 1; j < r.parts.length; j++) {
+        const a = r.parts[i]
+        const b = r.parts[j]
+        const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
+        const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+        if (overlapX > tol && overlapY > tol) problems.push(`클락 ${n + 1}: 덩어리 ${i} 와 ${j} 가 겹침 (${overlapX.toFixed(1)} x ${overlapY.toFixed(1)})`)
+      }
+    }
+    if (r.inner.need > r.inner.have + tol) problems.push(`클락 ${n + 1}: 내용이 세로로 넘침 ${r.inner.need} > ${r.inner.have}`)
+    if (r.inner.needW > r.inner.haveW + tol) problems.push(`클락 ${n + 1}: 내용이 가로로 넘침 ${r.inner.needW} > ${r.inner.haveW}`)
+    for (const text of r.clipped) problems.push(`클락 ${n + 1}: 글자가 잘림 → ${text}`)
+    if (!r.timer) problems.push(`클락 ${n + 1}: 타이머가 없음`)
+  })
+  return problems
+}
+
+export const faces = (page: Page) => page.evaluate(FACE_CHECK) as Promise<FaceReport[]>

@@ -94,6 +94,44 @@ export interface StructureInput extends Omit<StructureRow, 'id' | 'updated_at'> 
 export const saveStructure = (id: string | null, input: StructureInput) =>
   rpc<string>(staff(), 'save_structure', { p_id: id, p: input })
 
+export interface GroupRow {
+  id: string
+  name: string
+}
+
+export async function loadGroups(): Promise<GroupRow[]> {
+  return unwrap(await staff().from('clock_groups').select('id, name').order('created_at')) as GroupRow[]
+}
+
+/** 멀티 클락 화면 구성: 어떤 클락을, 몇 열로, 무엇을 크게 */
+export interface LayoutConfig {
+  ids: string[]
+  cols: number
+  big: string[]
+}
+
+export interface LayoutRow {
+  id: string
+  name: string
+  config: LayoutConfig
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const idList = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === 'string' && UUID.test(x)))].slice(0, 24) : [])
+
+/** 저장된 값을 그대로 믿지 않고 모양을 확인해 쓴다 */
+export function sanitizeLayout(value: unknown): LayoutConfig {
+  const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const ids = idList(v.ids)
+  const cols = Number(v.cols)
+  return { ids, cols: Number.isInteger(cols) && cols >= 0 && cols <= 6 ? cols : 0, big: idList(v.big).filter((id) => ids.includes(id)) }
+}
+
+export async function loadLayouts(): Promise<LayoutRow[]> {
+  const rows = unwrap(await staff().from('multi_layouts').select('id, name, config').order('name')) as { id: string; name: string; config: unknown }[]
+  return rows.map((r) => ({ id: r.id, name: r.name, config: sanitizeLayout(r.config) }))
+}
+
 const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 

@@ -67,7 +67,7 @@ export async function applyStructure(clockIds: string[], structureId: string): P
 interface GroupResponse {
   ok: boolean
   error?: string
-  results?: { id: string; ok: boolean; error?: string }[]
+  results?: { id: string; ok: boolean; error?: string | null; clock?: ClockData | null }[]
 }
 
 /** 묶음의 모든 클락에 같은 조작 */

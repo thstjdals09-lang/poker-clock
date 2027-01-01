@@ -1,11 +1,12 @@
 // 매장 운영 화면의 틀: 메뉴와, 모든 메뉴가 함께 쓰는 "우리 매장 클락" 실시간 목록.
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth, useMyStore } from '../../auth/AuthProvider'
 import { RequireRole } from '../../auth/RequireRole'
 import { LiveNote } from '../../components/status'
-import { Button, cx, useFeedback } from '../../components/ui'
-import { CommandError, clockCommand, type ClockCommand } from '../../data/commands'
+import { useClockSend } from '../../components/ClockControls'
+import { Button, cx } from '../../components/ui'
+import type { ClockCommand } from '../../data/commands'
 import { useClockFeed, type Feed } from '../../data/hooks'
 import { staffSource, type StaffData } from '../../data/sources'
 import type { ClockData } from '../../data/types'
@@ -28,6 +29,7 @@ const MENU: { to: string; label: string; end?: boolean }[] = [
   { to: '/store', label: '대시보드', end: true },
   { to: '/store/tournaments', label: '토너먼트 관리' },
   { to: '/store/clocks', label: '클락 실행' },
+  { to: '/store/multi', label: '멀티 클락' },
   { to: '/store/structures', label: '스트럭쳐 관리' },
   { to: '/store/settings', label: '매장·계정 설정' },
 ]
@@ -35,20 +37,9 @@ const MENU: { to: string; label: string; end?: boolean }[] = [
 function Shell({ children }: { children: ReactNode }) {
   const auth = useAuth()
   const store = useMyStore()
-  const feedback = useFeedback()
   const feed = useClockFeed(`staff:${store.id}`, () => staffSource(store.id))
 
-  const send = useCallback<StoreData['send']>(async (clock, cmd, args = {}) => {
-    try {
-      const next = await clockCommand(clock, cmd, args)
-      feed.apply(next)
-      return next
-    } catch (err) {
-      if (err instanceof CommandError && err.clock) feed.apply(err.clock)   // 거절됐어도 최신 상태는 반영한다
-      feedback.error(err)
-      return null
-    }
-  }, [feed, feedback])
+  const send = useClockSend(feed)
 
   const value = useMemo(() => ({ feed, send }), [feed, send])
 

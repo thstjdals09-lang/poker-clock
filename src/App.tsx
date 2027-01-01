@@ -57,6 +57,7 @@ const router = createHashRouter([
         children: [
           { path: 'store/login', ...page(() => import('./pages/staff/StoreLogin')) },
           { path: 'admin/login', ...page(() => import('./pages/staff/AdminLogin')) },
+          { path: 'store/multi', ...page(() => import('./pages/store/StoreMulti')) },
           {
             path: 'store',
             ...page(() => import('./pages/store/StoreLayout')),

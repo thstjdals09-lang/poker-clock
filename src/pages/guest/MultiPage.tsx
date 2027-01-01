@@ -134,7 +134,7 @@ export default function MultiPage() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {missing > 0 && <span className="text-xs text-amber-300">볼 수 없는 게임 {missing}개 제외</span>}
           <LiveNote live={feed.live || ids.length === 0} error={feed.error} />
-          <Select value={String(cols)} onChange={(e) => update({ cols: Number(e.target.value) })} aria-label="열 수" className="h-8! w-28!">
+          <Select value={String(cols)} onChange={(e) => update({ cols: Number(e.target.value) })} aria-label="열 수" className="h-8! w-32!">
             <option value="0">자동 배치</option>
             {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}열</option>)}
           </Select>

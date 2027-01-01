@@ -1,5 +1,5 @@
 // 서버가 내려주는 데이터의 모양 (supabase/migrations 의 app.clock_json 등과 맞춘다).
-import type { ClockState } from '../engine/clock'
+import type { ClockState } from '../engine/clock.ts'
 
 export interface StoreBrief {
   id: string

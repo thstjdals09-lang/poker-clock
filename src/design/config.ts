@@ -6,7 +6,7 @@
 export const TEMPLATE_IDS = ['classic', 'broadcast', 'minimal', 'casino', 'custom'] as const
 export type TemplateId = (typeof TEMPLATE_IDS)[number]
 
-export const LAYOUT_IDS = ['center', 'split', 'focus'] as const
+export const LAYOUT_IDS = ['center', 'focus', 'blinds', 'split', 'mirror', 'sidebar', 'lower'] as const
 export type LayoutId = (typeof LAYOUT_IDS)[number]
 
 export const FONT_IDS = ['sans', 'condensed', 'poster', 'mono', 'digital', 'serif'] as const
@@ -39,9 +39,27 @@ export const FONTS: Record<FontId, FontInfo> = {
 
 export const LAYOUTS: Record<LayoutId, string> = {
   center: '세로 배치 (시간 위, 블라인드 아래)',
-  split: '좌우 배치 (시간 왼쪽, 블라인드 오른쪽)',
   focus: '시간 집중 (시간을 가장 크게)',
+  blinds: '블라인드 집중 (블라인드 위에 크게)',
+  split: '좌우 배치 (시간 왼쪽, 블라인드 오른쪽)',
+  mirror: '좌우 반대 (블라인드 왼쪽, 시간 오른쪽)',
+  sidebar: '정보 옆줄 (다음 레벨 등을 오른쪽에 세로로)',
+  lower: '아래 띠 (배경을 넓게, 클락은 아래에)',
 }
+
+/** 배치 고르기 화면에 쓰는 짧은 이름 */
+export const LAYOUT_NAMES: Record<LayoutId, string> = {
+  center: '세로 배치',
+  focus: '시간 집중',
+  blinds: '블라인드 집중',
+  split: '좌우 배치',
+  mirror: '좌우 반대',
+  sidebar: '정보 옆줄',
+  lower: '아래 띠',
+}
+
+/** 시간 칸과 블라인드 칸이 옆으로 나란한 배치 (설명 글은 시간 칸 아래에 둔다) */
+export const isRowLayout = (layout: LayoutId): boolean => layout === 'split' || layout === 'mirror' || layout === 'lower'
 
 export const ANIMATIONS: Record<AnimationId, string> = {
   none: '없음',

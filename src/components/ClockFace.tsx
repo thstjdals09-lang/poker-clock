@@ -3,7 +3,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { useClockView, useServerSecond } from '../data/hooks'
 import type { ClockData } from '../data/types'
-import { FONTS, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
+import { FONTS, isRowLayout, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
 import { formatChips, formatClock, type ClockView, type LevelSegment } from '../engine/clock'
 import { assetUrl } from '../lib/supabase'
 import './clock-face.css'
@@ -310,7 +310,7 @@ function ClockFaceImpl({ clock, design, compact = false, media }: ClockFaceProps
               {d.showProgress && s.state !== 'scheduled' && s.state !== 'finished' && (
                 <div className="face-progress"><i style={{ width: `${(v.progress * 100).toFixed(2)}%` }} /></div>
               )}
-              {d.layout === 'split' && s.note && <div className="face-note">{s.note}</div>}
+              {isRowLayout(d.layout) && s.note && <div className="face-note">{s.note}</div>}
             </div>
             {(s.blindsLevel || s.note) && (
               <div className="face-block face-swap" key={`${v.index}-${s.isBreak ? 'b' : 'l'}-${s.state === 'finished' ? 'f' : ''}`}>
@@ -323,7 +323,7 @@ function ClockFaceImpl({ clock, design, compact = false, media }: ClockFaceProps
                 {s.blindsLevel && d.showAnte && s.blindsLevel.ante > 0 && (
                   <div className="face-ante"><span>ANTE</span>{formatChips(s.blindsLevel.ante)}</div>
                 )}
-                {d.layout !== 'split' && s.note && <div className="face-note">{s.note}</div>}
+                {!isRowLayout(d.layout) && s.note && <div className="face-note">{s.note}</div>}
               </div>
             )}
           </div>

@@ -68,17 +68,47 @@
 .face-cell span { font-size: calc(1.45 * var(--u) * var(--f-info-scale)); color: var(--f-muted); letter-spacing: 0.18em; font-weight: 600; white-space: nowrap; }
 .face-cell b { min-width: 0; font-size: calc(2.9 * var(--u) * var(--f-info-scale) * var(--s, 1)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
-/* ── 배치 ── */
-.face[data-layout='split'] .face-in { --fit: 50cqw; }
-.face[data-layout='split'] .face-main { flex-direction: row; align-items: stretch; }
-.face[data-layout='split'] .face-main > .face-block:first-child { flex: 1.25; }
-.face[data-layout='split'] .face-main > .face-block { flex: 1; }
-.face[data-layout='split'] .face-blinds { --size: calc(8.6 * var(--u) * var(--f-blinds-scale)); font-size: min(var(--size), calc(38cqw / var(--bw))); }
-.face[data-layout='split'] .face-ante { font-size: calc(4 * var(--u) * var(--f-blinds-scale)); }
+/* ── 배치 ── (종류와 이름은 src/design/config.ts 의 LAYOUT_IDS)
+   center 는 위의 기본 모양 그대로다. 옆으로 나란한 배치는 세로로 긴 칸(휴대폰)에서 위아래로 쌓인다 (맨 아래 @container). */
+/* split: 시간 왼쪽 · 블라인드 오른쪽   mirror: 그 반대 */
+.face:is([data-layout='split'], [data-layout='mirror']) .face-in { --fit: 50cqw; }
+.face:is([data-layout='split'], [data-layout='mirror']) .face-main { flex-direction: row; align-items: stretch; }
+.face:is([data-layout='split'], [data-layout='mirror']) .face-main > .face-block:first-child { flex: 1.25; }
+.face:is([data-layout='split'], [data-layout='mirror']) .face-main > .face-block { flex: 1; }
+.face:is([data-layout='split'], [data-layout='mirror']) .face-blinds { --size: calc(8.6 * var(--u) * var(--f-blinds-scale)); font-size: min(var(--size), calc(38cqw / var(--bw))); }
+.face:is([data-layout='split'], [data-layout='mirror']) .face-ante { font-size: calc(4 * var(--u) * var(--f-blinds-scale)); }
+.face[data-layout='mirror'] .face-main { flex-direction: row-reverse; }
+/* focus: 시간을 가장 크게 */
 .face[data-layout='focus'] .face-timer { --size: calc(25 * var(--u) * var(--f-timer-scale)); }
 .face[data-layout='focus'] .face-blinds { --size: calc(5.4 * var(--u) * var(--f-blinds-scale)); }
 .face[data-layout='focus'] .face-ante { font-size: calc(2.4 * var(--u) * var(--f-blinds-scale)); }
 .face[data-layout='focus'] .face-block { padding-top: calc(0.4 * var(--u)); padding-bottom: calc(0.4 * var(--u)); }
+/* blinds: 블라인드를 위에 가장 크게, 시간은 그 아래 */
+.face[data-layout='blinds'] .face-main > .face-block:first-child { order: 2; }
+.face[data-layout='blinds'] .face-timer { --size: calc(11 * var(--u) * var(--f-timer-scale)); }
+.face[data-layout='blinds'] .face-blinds { --size: calc(14 * var(--u) * var(--f-blinds-scale)); }
+.face[data-layout='blinds'] .face-ante { font-size: calc(4.4 * var(--u) * var(--f-blinds-scale)); }
+.face[data-layout='blinds'] .face-block { padding-top: calc(0.6 * var(--u)); padding-bottom: calc(0.6 * var(--u)); }
+@container face (min-aspect-ratio: 1001/1000) {
+  /* sidebar: 아랫줄 정보를 오른쪽 세로줄로. 아랫줄이 없을 때(작은 칸·종료·브레이크 영상)는 기본 모양 그대로다. */
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) {
+    --fit: 62cqw;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(25 * var(--u));
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-head { grid-column: 1 / -1; }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell { justify-content: center; }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell b { font-size: calc(3.4 * var(--u) * var(--f-info-scale) * var(--s, 1)); }
+  /* lower: 클락을 아래 띠로 내리고 위는 배경(이미지)을 넓게 보여 준다 */
+  .face[data-layout='lower'] .face-in { --fit: 46cqw; }
+  .face[data-layout='lower'] .face-main { flex: none; margin-top: auto; flex-direction: row; align-items: stretch; }
+  .face[data-layout='lower'] .face-main > .face-block:first-child { flex: 1.25; }
+  .face[data-layout='lower'] .face-main > .face-block { flex: 1; }
+  .face[data-layout='lower'] .face-timer { --size: calc(12 * var(--u) * var(--f-timer-scale)); }
+  .face[data-layout='lower'] .face-blinds { --size: calc(7 * var(--u) * var(--f-blinds-scale)); font-size: min(var(--size), calc(36cqw / var(--bw))); }
+}
 
 /* ── 상태 ── */
 .face[data-state='paused'] .face-timer { opacity: 0.55; }
@@ -121,9 +151,9 @@
   .face-head { grid-template-columns: 1fr; justify-items: center; gap: calc(0.8 * var(--u)); }
   .face-title { max-width: 90cqw; white-space: normal; }
   .face-side { justify-content: center; }
-  .face[data-layout='split'] .face-in { --fit: 88cqw; }
-  .face[data-layout='split'] .face-main { flex-direction: column; }
-  .face[data-layout='split'] .face-blinds { font-size: min(var(--size), calc(84cqw / var(--bw))); }
+  .face:is([data-layout='split'], [data-layout='mirror']) .face-in { --fit: 88cqw; }
+  .face:is([data-layout='split'], [data-layout='mirror']) .face-main { flex-direction: column; }
+  .face:is([data-layout='split'], [data-layout='mirror']) .face-blinds { font-size: min(var(--size), calc(84cqw / var(--bw))); }
   .face-foot { grid-auto-flow: row; }
   .face-cell { flex-direction: row; justify-content: space-between; padding: calc(1 * var(--u)) calc(2 * var(--u)); }
   .face-strip { flex-wrap: wrap; gap: calc(1.5 * var(--u)); }

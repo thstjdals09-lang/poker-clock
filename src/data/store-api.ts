@@ -1,6 +1,7 @@
 // 매장 운영 화면이 쓰는 표 조회·저장. 모든 요청은 로그인한 매장의 권한으로 나가고,
 // 서버의 행 수준 보안이 자기 매장의 행만 보여 주고 바꾸게 한다.
 import { rpc, unwrap, userError } from '../lib/api'
+import { env } from '../lib/env'
 import { staff } from '../lib/supabase'
 
 export interface TournamentRow {
@@ -132,6 +133,22 @@ export async function loadLayouts(): Promise<LayoutRow[]> {
   return rows.map((r) => ({ id: r.id, name: r.name, config: sanitizeLayout(r.config) }))
 }
 
+export interface DesignRow {
+  id: string
+  name: string
+  /** 저장된 값 그대로. 쓰기 전에 sanitizeDesign 으로 검증한다. */
+  config: unknown
+  updated_at: string
+}
+
+export async function loadDesigns(): Promise<DesignRow[]> {
+  return unwrap(await staff().from('designs').select('id, name, config, updated_at').order('name')) as DesignRow[]
+}
+
+export async function loadDesign(id: string): Promise<DesignRow | null> {
+  return unwrap(await staff().from('designs').select('id, name, config, updated_at').eq('id', id).maybeSingle()) as DesignRow | null
+}
+
 const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
@@ -155,6 +172,144 @@ export async function uploadImage(storeId: string, file: File, prefix: string): 
 export async function removeImage(path: string | null | undefined): Promise<void> {
   if (!path) return
   await staff().storage.from('images').remove([path]).catch(() => {})
+}
+
+/** 배경 이미지를 더 이상 쓰는 곳이 없을 때만 지운다 (디자인을 복제하면 같은 파일을 함께 쓴다) */
+export async function removeImageIfUnused(path: string | null | undefined): Promise<void> {
+  if (!path) return
+  try {
+    const client = staff()
+    const [designs, tournaments] = await Promise.all([
+      client.from('designs').select('id', { count: 'exact', head: true }).eq('config->>bgImage', path),
+      client.from('tournaments').select('id', { count: 'exact', head: true }).eq('design_config->>bgImage', path),
+    ])
+    if (designs.error || tournaments.error) return
+    if ((designs.count ?? 0) + (tournaments.count ?? 0) === 0) await removeImage(path)
+  } catch {
+    // 지우지 못해도 화면 동작에는 영향이 없다
+  }
+}
+
+// ── 브레이크 영상 ──────────────────────────────────────────────────────
+export interface VideoRow {
+  id: string
+  title: string
+  description: string
+  source: 'youtube' | 'upload'
+  youtube_id: string | null
+  storage_path: string | null
+  thumbnail_path: string | null
+  size_bytes: number
+  is_enabled: boolean
+  created_at: string
+}
+
+export async function loadVideos(): Promise<VideoRow[]> {
+  return unwrap(await staff().from('videos')
+    .select('id, title, description, source, youtube_id, storage_path, thumbnail_path, size_bytes, is_enabled, created_at')
+    .order('created_at')) as VideoRow[]
+}
+
+export interface StorageUsage {
+  used_bytes: number
+  quota_bytes: number
+  allow_video_upload: boolean
+}
+
+export const loadStorageUsage = () => rpc<StorageUsage | null>(staff(), 'my_storage_usage')
+
+const VIDEO_TYPES: Record<string, string> = { 'video/mp4': 'mp4', 'video/webm': 'webm' }
+/** 무료 요금제의 파일 하나 상한 */
+export const VIDEO_MAX_BYTES = 50 * 1024 * 1024
+
+/** 올리기 전에 알 수 있는 문제. 없으면 null. */
+export function videoFileProblem(file: { type: string; size: number }, usage: StorageUsage | null): string | null {
+  if (usage && !usage.allow_video_upload) return '지금은 영상 파일 올리기가 꺼져 있습니다. 유튜브 주소로 등록해 주세요.'
+  if (!VIDEO_TYPES[file.type]) return 'MP4 · WEBM 영상만 올릴 수 있습니다.'
+  if (file.size > VIDEO_MAX_BYTES) return `영상은 ${VIDEO_MAX_BYTES / 1048576}MB 이하만 올릴 수 있습니다. 더 긴 영상은 유튜브에 올린 뒤 주소로 등록해 주세요.`
+  if (file.size === 0) return '빈 파일입니다.'
+  if (usage && usage.used_bytes + file.size > usage.quota_bytes) return '저장 공간이 모자랍니다. 쓰지 않는 영상을 지우거나 유튜브 주소로 등록해 주세요.'
+  return null
+}
+
+/** 영상을 매장 폴더에 올리고 저장 경로를 돌려준다. 진행률(0~1)을 알려 준다. */
+export async function uploadVideo(storeId: string, file: File, onProgress: (ratio: number) => void): Promise<string> {
+  const ext = VIDEO_TYPES[file.type]
+  if (!ext) throw userError('MP4 · WEBM 영상만 올릴 수 있습니다.')
+  const { data } = await staff().auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw userError('로그인이 만료됐습니다. 다시 로그인해 주세요.')
+  const path = `${storeId}/video-${crypto.randomUUID().slice(0, 13)}.${ext}`
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${env.supabaseUrl}/storage/v1/object/videos/${path}`)
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.setRequestHeader('apikey', env.supabaseAnonKey)
+    xhr.setRequestHeader('x-upsert', 'false')
+    xhr.setRequestHeader('Content-Type', file.type)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total)
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve()
+      if (xhr.status === 413) return reject(userError(`영상은 ${VIDEO_MAX_BYTES / 1048576}MB 이하만 올릴 수 있습니다.`))
+      if (xhr.status === 415) return reject(userError('MP4 · WEBM 영상만 올릴 수 있습니다.'))
+      if (xhr.status === 401 || xhr.status === 403 || /row-level security|policy|unauthorized/i.test(xhr.responseText)) {
+        return reject(userError('저장 공간 한도를 넘었거나 영상 올리기가 꺼져 있습니다.'))
+      }
+      reject(new Error(`영상을 올리지 못했습니다 (${xhr.status}).`))
+    }
+    xhr.onerror = () => reject(new Error('Failed to fetch'))
+    xhr.onabort = () => reject(userError('올리기를 취소했습니다.'))
+    xhr.send(file)
+  })
+  return path
+}
+
+export async function removeVideoFile(path: string | null | undefined): Promise<void> {
+  if (!path) return
+  await staff().storage.from('videos').remove([path]).catch(() => {})
+}
+
+/** 영상 파일의 한 장면을 썸네일(JPEG)로 만든다. 만들지 못하면 null (썸네일 없이 등록한다). */
+export async function captureThumbnail(file: File): Promise<File | null> {
+  const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+  try {
+    const frame = await new Promise<HTMLVideoElement | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), 8000)
+      const done = (value: HTMLVideoElement | null) => {
+        clearTimeout(timer)
+        resolve(value)
+      }
+      video.onerror = () => done(null)
+      video.onloadeddata = () => {
+        // 첫 장면은 검은 화면인 경우가 많아 조금 뒤 장면을 쓴다
+        const at = Number.isFinite(video.duration) ? Math.min(1, video.duration / 2) : 0
+        if (at <= 0) return done(video)
+        video.onseeked = () => done(video)
+        video.currentTime = at
+      }
+      video.src = url
+    })
+    if (!frame || frame.videoWidth === 0) return null
+    const scale = Math.min(1, 640 / frame.videoWidth)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(frame.videoWidth * scale)
+    canvas.height = Math.round(frame.videoHeight * scale)
+    canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+    return blob ? new File([blob], 'thumb.jpg', { type: 'image/jpeg' }) : null
+  } catch {
+    return null
+  } finally {
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(url)
+  }
 }
 
 /** "2027-01-03" + "19:00" → 기기 시간대의 그 시각 (ISO). 시간이 없으면 null. */

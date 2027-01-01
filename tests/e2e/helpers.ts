@@ -101,4 +101,19 @@ export function faceProblems(reports: FaceReport[]): string[] {
   return problems
 }
 
-export const faces = (page: Page) => page.evaluate(FACE_CHECK) as Promise<FaceReport[]>
+/**
+ * 화면이 다시 그려지고, 레벨이 바뀔 때의 전환 효과(미끄러짐·번쩍임, 0.5초쯤)가 끝날 때까지 기다린다.
+ * 전환 중에는 칸이 잠깐 움직여서 자리를 재면 겹친 것처럼 나온다. 끝없이 도는 효과와 진행 막대는 기다리지 않는다.
+ */
+export const settle = (page: Page) => page.evaluate(`(async () => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const moving = document.getAnimations().filter((a) => /face-slide|face-flash/.test(a.animationName || ''))
+  await Promise.all(moving.map((a) => a.finished.catch(() => {})))
+  await new Promise((r) => requestAnimationFrame(r))
+})()`) as Promise<void>
+
+/** 화면의 모든 클락을 잰다 (전환 효과가 끝난 뒤의 모습) */
+export const faces = async (page: Page): Promise<FaceReport[]> => {
+  await settle(page)
+  return page.evaluate(FACE_CHECK) as Promise<FaceReport[]>
+}

@@ -1,122 +1,107 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+// 주소와 화면 연결.
+//   손님:   /  ·  /s/{매장}  ·  /c/{클락}  ·  /multi
+//   매장:   /store/login  ·  /store/...
+//   관리자: /admin/login  ·  /admin/...
+// 손님 화면과 운영 화면은 코드 묶음도 나뉜다. 손님이 받는 파일에는 운영 화면 코드가 들어 있지 않다.
+import type { ComponentType } from 'react'
+import { createHashRouter, isRouteErrorResponse, Link, RouterProvider, useRouteError } from 'react-router'
+import { Button, FeedbackProvider } from './components/ui'
+import { env } from './lib/env'
+import ClockPage from './pages/guest/ClockPage'
+import GuestLayout from './pages/guest/GuestLayout'
+import Lobby from './pages/guest/Lobby'
+import MultiPage from './pages/guest/MultiPage'
+import StorePage from './pages/guest/StorePage'
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function Problem({ title, detail }: { title: string; detail: string }) {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+      <h1 className="text-xl font-bold text-white">{title}</h1>
+      <p className="max-w-md text-sm text-ink-300">{detail}</p>
+      <div className="flex gap-2">
+        <Button onClick={() => window.location.reload()}>새로 고침</Button>
+        <Link to="/"><Button variant="primary">첫 화면으로</Button></Link>
+      </div>
+    </div>
   )
 }
 
-export default App
+function RouteError() {
+  const error = useRouteError()
+  console.error(error)
+  if (isRouteErrorResponse(error) && error.status === 404) {
+    return <Problem title="없는 주소입니다" detail="주소를 다시 확인해 주세요." />
+  }
+  return <Problem title="화면을 표시하지 못했습니다" detail="잠시 뒤 새로 고쳐 주세요. 새 버전이 올라온 직후라면 새로 고침으로 해결됩니다." />
+}
+
+const page = <T extends { default: ComponentType }>(load: () => Promise<T>) => ({
+  lazy: async () => ({ Component: (await load()).default }),
+})
+
+const router = createHashRouter([
+  {
+    errorElement: <RouteError />,
+    children: [
+      {
+        element: <GuestLayout />,
+        children: [
+          { path: '/', element: <Lobby /> },
+          { path: 's/:slug', element: <StorePage /> },
+        ],
+      },
+      { path: 'c/:clockId', element: <ClockPage /> },
+      { path: 'multi', element: <MultiPage /> },
+      {
+        ...page(() => import('./pages/staff/StaffRoot')),
+        children: [
+          { path: 'store/login', ...page(() => import('./pages/staff/StoreLogin')) },
+          { path: 'admin/login', ...page(() => import('./pages/staff/AdminLogin')) },
+          {
+            path: 'store',
+            ...page(() => import('./pages/store/StoreLayout')),
+            children: [
+              { index: true, ...page(() => import('./pages/store/Dashboard')) },
+              { path: 'tournaments', ...page(() => import('./pages/store/Tournaments')) },
+              { path: 'tournaments/:tournamentId', ...page(() => import('./pages/store/TournamentEdit')) },
+              { path: 'clocks', ...page(() => import('./pages/store/Clocks')) },
+              { path: 'clocks/:clockId', ...page(() => import('./pages/store/ClockControl')) },
+              { path: 'structures', ...page(() => import('./pages/store/Structures')) },
+              { path: 'structures/:structureId', ...page(() => import('./pages/store/StructureEdit')) },
+              { path: 'settings', ...page(() => import('./pages/store/Settings')) },
+            ],
+          },
+          {
+            path: 'admin',
+            ...page(() => import('./pages/admin/AdminLayout')),
+            children: [
+              { index: true, ...page(() => import('./pages/admin/Stores')) },
+              { path: 'stores/:storeId', ...page(() => import('./pages/admin/StoreDetail')) },
+              { path: 'live', ...page(() => import('./pages/admin/Live')) },
+              { path: 'settings', ...page(() => import('./pages/admin/Settings')) },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <Problem title="없는 주소입니다" detail="주소를 다시 확인해 주세요." /> },
+    ],
+  },
+])
+
+export default function App() {
+  if (!env.configured) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-xl font-bold text-white">서버 설정이 필요합니다</h1>
+        <p className="max-w-md text-sm leading-relaxed text-ink-300">
+          VITE_SUPABASE_URL 과 VITE_SUPABASE_ANON_KEY 가 설정되지 않았습니다. 설정 방법은 README 의 “실행” 항목을 참고해 주세요.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <FeedbackProvider>
+      <RouterProvider router={router} />
+    </FeedbackProvider>
+  )
+}

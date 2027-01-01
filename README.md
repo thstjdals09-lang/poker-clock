@@ -4,15 +4,36 @@
 
 - 계획과 설계: [docs/PLAN.md](docs/PLAN.md)
 - 진행 상황: [docs/PROGRESS.md](docs/PROGRESS.md)
+- 시험 방법: [docs/TESTING.md](docs/TESTING.md)
+
+## 화면
+
+| 주소 | 누가 | 내용 |
+|---|---|---|
+| `#/` | 손님 (로그인 없음) | 전체 매장 토너먼트 현황, 검색·필터 |
+| `#/s/{매장}` · `#/c/{클락}` · `#/multi` | 손님 | 매장별 화면 · 클락 크게 보기(`?tv=1` 은 TV·방송용) · 여러 클락 한 화면 |
+| `#/store` | 매장 운영자 | 대시보드, 토너먼트, 클락 실행, 스트럭쳐, 매장·계정 설정 |
+| `#/admin` | 최고 관리자 | 매장·계정 발급과 관리, 전체 현황, 서비스 설정 |
 
 ## 개발
 
 ```bash
 npm install
-npm test          # 단위 시험 + DB 시험 (임시 Postgres 를 스스로 띄운다)
-npm run db:check  # 마이그레이션이 빈 DB 에 적용되는지 확인
-npm run dev       # 화면 개발 서버
+npm run stack     # 로컬 서버(임시 DB) + 예시 매장. 접속 정보를 .env.local 에 적는다
+npm run dev       # 다른 터미널에서 화면 개발 서버
+npm test          # 단위 → DB → API 시험
+npm run test:e2e  # 설치된 크롬으로 화면 시험
 ```
 
+Docker 나 Supabase 계정 없이 위 명령이 모두 돈다.
+
+## 실제 서비스에 연결
+
+빌드할 때 아래 값을 환경 변수(또는 `.env.local`)로 준다. 예시는 [.env.example](.env.example).
+
+- `VITE_SUPABASE_URL` — Supabase 프로젝트 주소
+- `VITE_SUPABASE_ANON_KEY` — 공개용 열쇠(anon). 서비스 열쇠(service_role)는 화면 코드에 넣지 않는다
+
+DB 정의는 `supabase/migrations/`, 계정 발급 함수는 `supabase/functions/admin-users/` 에 있다.
+
 구성: React + TypeScript + Vite + Tailwind (화면), Supabase (Postgres·Auth·Realtime·Storage).
-DB 정의는 `supabase/migrations/` 에 있다.

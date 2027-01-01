@@ -1,0 +1,134 @@
+/* 클락 화면. 놓인 칸의 크기에 맞춰 통째로 커지고 작아진다 (TV 전체 화면 · 멀티뷰의 작은 칸 · 휴대폰).
+   모든 크기는 --u 의 배수다. 가로로 긴 칸에서 1u = 칸 너비의 1% (16:9 에서 세로로는 1.78%). */
+.face {
+  container-type: size;
+  container-name: face;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  isolation: isolate;
+}
+.face-in {
+  /* --k: 내용이 칸 높이를 넘을 때 ClockFace 가 재서 넣는 축소 배율 (넘치지 않으면 1) */
+  --u: calc(min(1cqw, 1.78cqh) * var(--k, 1));
+  --fit: 92cqw;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(2 * var(--u)) calc(2.6 * var(--u));
+  gap: calc(1.2 * var(--u));
+  color: var(--f-text);
+  font-family: var(--f-title-font);
+  line-height: 1.1;
+  user-select: none;
+}
+/* 높이를 재는 동안: 내용이 필요한 만큼의 높이를 갖게 한다 */
+.face-in[data-measure] { bottom: auto; }
+.face-in[data-measure] .face-main { flex: none; }
+.face-in[data-measure] .face-media { flex: none; height: calc(30 * var(--u)); }
+.face-bg, .face-bg-img, .face-bg-dim { position: absolute; inset: 0; z-index: -1; }
+.face-bg-img { background-size: cover; background-position: center; }
+
+/* ── 머리줄 ── */
+.face-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: calc(1.5 * var(--u)); min-height: calc(5 * var(--u)); }
+.face-brand { display: flex; align-items: center; gap: calc(1 * var(--u)); min-width: 0; font-size: calc(1.9 * var(--u) * var(--f-info-scale)); color: var(--f-muted); font-weight: 600; }
+.face-brand img { height: calc(4.6 * var(--u) * var(--f-logo-scale)); max-width: calc(16 * var(--u)); object-fit: contain; flex: none; }
+.face-brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* --s: 글자가 자기 칸보다 길 때 ClockFace 가 재서 넣는 축소 배율. 잘라내지 않고 줄여서 다 보여 준다. */
+.face-title { text-align: center; font-size: calc(3.3 * var(--u) * var(--f-title-scale) * var(--s, 1)); font-weight: var(--f-title-weight); letter-spacing: 0.02em; min-width: 0; max-width: 62cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-title small { font-size: 0.62em; color: var(--f-accent); margin-left: 0.5em; font-weight: inherit; }
+.face-side { display: flex; justify-content: flex-end; align-items: center; gap: calc(1.2 * var(--u)); font-size: calc(2 * var(--u) * var(--f-info-scale)); color: var(--f-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.face-chip { padding: 0.25em 0.8em; border-radius: 99em; font-weight: 700; font-size: 0.92em; background: var(--f-chip-bg); color: var(--f-chip-fg); }
+.face[data-state='paused'] .face-chip { animation: face-blink 1.6s steps(1) infinite; }
+
+/* ── 가운데 ── */
+.face-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: calc(1.4 * var(--u)); }
+.face-block { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(0.5 * var(--u)); padding: calc(1.2 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
+.face-level { max-width: 100%; overflow: hidden; font-size: calc(4 * var(--u) * var(--f-level-scale) * var(--s, 1)); font-weight: 700; color: var(--f-accent); letter-spacing: 0.12em; font-family: var(--f-blinds-font); white-space: nowrap; }
+.face-level em { font-style: normal; color: var(--f-muted); font-size: 0.6em; margin-left: 0.6em; letter-spacing: 0.04em; }
+.face-timer { --size: calc(19 * var(--u) * var(--f-timer-scale)); font-family: var(--f-timer-font); font-weight: var(--f-timer-weight); color: var(--f-timer); font-size: min(var(--size), calc(var(--fit) / var(--tw))); line-height: 0.95; white-space: nowrap; display: flex; justify-content: center; }
+.face-timer i { font-style: normal; display: inline-block; width: var(--dw); text-align: center; }
+.face-timer b { font-weight: inherit; display: inline-block; width: 0.34em; text-align: center; transform: translateY(-0.06em); }
+.face-timer-word { font-family: var(--f-title-font); font-weight: 800; letter-spacing: 0.06em; }
+.face-progress { width: min(70%, calc(60 * var(--u))); height: calc(0.55 * var(--u)); border-radius: 99em; background: var(--f-track); overflow: hidden; margin-top: calc(0.6 * var(--u)); }
+.face-progress i { display: block; height: 100%; background: var(--f-accent); border-radius: inherit; transition: width 1s linear; }
+.face-cap { font-size: calc(1.8 * var(--u) * var(--f-info-scale)); color: var(--f-muted); letter-spacing: 0.22em; font-weight: 600; }
+.face-blinds { --size: calc(7.6 * var(--u) * var(--f-blinds-scale)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); color: var(--f-blinds); font-size: min(var(--size), calc(var(--fit) / var(--bw))); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.face-blinds s { text-decoration: none; color: var(--f-muted); margin: 0 0.22em; font-weight: 400; }
+.face-ante { font-size: calc(3 * var(--u) * var(--f-blinds-scale)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); color: var(--f-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.face-ante span { color: var(--f-muted); font-size: 0.62em; letter-spacing: 0.2em; margin-right: 0.6em; font-weight: 600; }
+.face-note { font-size: calc(2 * var(--u) * var(--f-info-scale) * var(--s, 1)); color: var(--f-muted); text-align: center; max-width: 80cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 아랫줄 ── */
+.face-foot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(1.2 * var(--u)); }
+.face-cell { display: flex; flex-direction: column; align-items: center; gap: calc(0.4 * var(--u)); padding: calc(0.9 * var(--u)) calc(1 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
+.face-cell span { font-size: calc(1.45 * var(--u) * var(--f-info-scale)); color: var(--f-muted); letter-spacing: 0.18em; font-weight: 600; white-space: nowrap; }
+.face-cell b { min-width: 0; font-size: calc(2.9 * var(--u) * var(--f-info-scale) * var(--s, 1)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 배치 ── */
+.face[data-layout='split'] .face-in { --fit: 50cqw; }
+.face[data-layout='split'] .face-main { flex-direction: row; align-items: stretch; }
+.face[data-layout='split'] .face-main > .face-block:first-child { flex: 1.25; }
+.face[data-layout='split'] .face-main > .face-block { flex: 1; }
+.face[data-layout='split'] .face-blinds { --size: calc(8.6 * var(--u) * var(--f-blinds-scale)); font-size: min(var(--size), calc(38cqw / var(--bw))); }
+.face[data-layout='split'] .face-ante { font-size: calc(4 * var(--u) * var(--f-blinds-scale)); }
+.face[data-layout='focus'] .face-timer { --size: calc(25 * var(--u) * var(--f-timer-scale)); }
+.face[data-layout='focus'] .face-blinds { --size: calc(5.4 * var(--u) * var(--f-blinds-scale)); }
+.face[data-layout='focus'] .face-ante { font-size: calc(2.4 * var(--u) * var(--f-blinds-scale)); }
+.face[data-layout='focus'] .face-block { padding-top: calc(0.4 * var(--u)); padding-bottom: calc(0.4 * var(--u)); }
+
+/* ── 상태 ── */
+.face[data-state='paused'] .face-timer { opacity: 0.55; }
+.face[data-state='scheduled'] .face-timer, .face[data-state='finished'] .face-timer { color: var(--f-text); }
+.face[data-break='1'] .face-level, .face[data-break='1'] .face-progress i { color: var(--f-break); }
+.face[data-break='1'] .face-progress i { background: var(--f-break); }
+.face[data-break='1'] .face-timer { color: var(--f-break); }
+.face[data-warn='1'] .face-timer { color: var(--f-warn); }
+.face[data-warn='1'] .face-progress i { background: var(--f-warn); }
+
+/* ── 효과 ── */
+.face[data-anim='pulse'][data-warn='1'][data-state='running'] .face-timer { animation: face-pulse 1s ease-in-out infinite; }
+.face[data-anim='pulse'] .face-swap, .face[data-anim='slide'] .face-swap { animation: face-slide 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.face[data-anim='glow'] .face-timer { text-shadow: 0 0 calc(2.2 * var(--u)) var(--f-glow); }
+.face[data-anim='glow'] .face-blinds { text-shadow: 0 0 calc(1.2 * var(--u)) var(--f-glow); }
+.face[data-anim='glow'] .face-block, .face[data-anim='glow'] .face-cell { box-shadow: 0 0 calc(2 * var(--u)) var(--f-glow-soft); }
+.face[data-anim='glow'] .face-swap { animation: face-flash 0.9s ease-out; }
+@keyframes face-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+@keyframes face-slide { from { opacity: 0; transform: translateY(18%); } to { opacity: 1; transform: none; } }
+@keyframes face-flash { from { filter: brightness(2.4); } to { filter: none; } }
+@keyframes face-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .face-timer, .face-swap, .face-chip { animation: none !important; }
+}
+
+/* ── 브레이크 영상: 영상을 크게, 클락은 아래 띠로 ── */
+.face-media { flex: 1; min-height: 0; border-radius: calc(var(--f-radius) * 0.8 * var(--u)); overflow: hidden; background: #000; position: relative; }
+.face-strip { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); padding: calc(0.8 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); }
+.face-strip .face-level { font-size: calc(3 * var(--u)); }
+.face-strip .face-timer { --size: calc(7 * var(--u)); }
+.face-strip .face-cell { background: none; border: 0; padding: 0; }
+
+/* ── 작은 칸 (멀티뷰) : 부가 정보를 줄인다 ── */
+.face[data-compact='1'] .face-foot { display: none; }
+.face[data-compact='1'] .face-in { padding: calc(1.6 * var(--u)) calc(2 * var(--u)); }
+
+/* ── 세로로 긴 칸 (휴대폰) ── */
+@container face (max-aspect-ratio: 1/1) {
+  .face-in { --u: calc(min(1.6cqw, 1.12cqh) * var(--k, 1)); --fit: 88cqw; }
+  .face-head { grid-template-columns: 1fr; justify-items: center; gap: calc(0.8 * var(--u)); }
+  .face-title { max-width: 90cqw; white-space: normal; }
+  .face-side { justify-content: center; }
+  .face[data-layout='split'] .face-in { --fit: 88cqw; }
+  .face[data-layout='split'] .face-main { flex-direction: column; }
+  .face[data-layout='split'] .face-blinds { font-size: min(var(--size), calc(84cqw / var(--bw))); }
+  .face-foot { grid-auto-flow: row; }
+  .face-cell { flex-direction: row; justify-content: space-between; padding: calc(1 * var(--u)) calc(2 * var(--u)); }
+  .face-strip { flex-wrap: wrap; gap: calc(1.5 * var(--u)); }
+}
+/* 아주 넓은 띠 모양 칸 */
+@container face (min-aspect-ratio: 5/2) {
+  .face-in { --u: calc(1.9cqh * var(--k, 1)); }
+}

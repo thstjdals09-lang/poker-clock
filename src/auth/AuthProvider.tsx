@@ -1,4 +1,4 @@
-// 매장 운영자·최고 관리자 로그인 상태.
+// 매장 운영자·직원·최고 관리자 로그인 상태.
 // 손님 화면은 이 파일을 쓰지 않는다 (로그인 정보를 읽는 접속 자체를 만들지 않는다).
 //
 // 화면에서의 확인은 편의일 뿐이다. 실제 권한은 서버(DB 의 행 수준 보안과 함수 안의 확인)가 요청마다 다시 본다.
@@ -10,7 +10,11 @@ import { LOGIN_ID_PATTERN, loginEmail, normalizeLoginId } from '../lib/login-id'
 import { listenTopic } from '../lib/realtime-hub'
 import { staff } from '../lib/supabase'
 
-export type Role = 'super_admin' | 'store_operator'
+/** store_staff: 운영자가 만든 직원 계정. 매장 화면에 들어오지만 클락 진행만 할 수 있다 */
+export type Role = 'super_admin' | 'store_operator' | 'store_staff'
+
+/** 어느 쪽 화면의 계정인지 (직원은 매장 쪽) */
+export const sideOf = (role: Role): 'admin' | 'store' => (role === 'super_admin' ? 'admin' : 'store')
 
 export interface Me {
   id: string
@@ -68,6 +72,11 @@ export function useMyStore(): MyStore {
   const { store } = useAuth()
   if (!store) throw new Error('store context is missing')
   return store
+}
+
+/** 매장 운영자인지 (직원이면 false). 화면에서 메뉴와 버튼을 가리는 데만 쓴다. 실제 권한은 서버가 본다. */
+export function useIsOperator(): boolean {
+  return useAuth().user?.role === 'store_operator'
 }
 
 interface State {
@@ -152,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const ctx = await load()
       if (!ctx) throw userError('사용이 중지된 계정입니다. 관리자에게 문의해 주세요.')
-      if (ctx.user.role !== role) {
+      if (sideOf(ctx.user.role) !== sideOf(role)) {
         // 매장 로그인 화면에서 관리자 계정으로(또는 그 반대로) 들어온 경우
         await client.auth.signOut({ scope: 'local' })
         setState(OUT)

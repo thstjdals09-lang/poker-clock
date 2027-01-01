@@ -12,7 +12,7 @@ import { LOGIN_ID_PATTERN, PASSWORD_MIN_LENGTH, STORE_SLUG_PATTERN, normalizeLog
 import { serverNow } from '../../lib/server-time'
 import { staff } from '../../lib/supabase'
 import { PROMO_STATE } from '../store/Promos'
-import { IssuedAccount, formatWhen, loadAdminStores, type AdminAccount, type AdminStore } from './Stores'
+import { IssuedAccount, formatWhen, loadAdminStores, operatorsOf, type AdminAccount, type AdminStore } from './Stores'
 
 function AccountDialog({ storeId, account, onClose, onDone }: {
   storeId: string
@@ -260,12 +260,15 @@ export default function StoreDetail() {
         {store.accounts.length === 0 ? (
           <p className="rounded-lg border border-dashed border-ink-600 px-4 py-6 text-center text-sm text-amber-300">계정이 없어 이 매장은 로그인할 수 없습니다. 계정을 추가해 주세요.</p>
         ) : (
+          <>
+          {operatorsOf(store).length === 0 && <p className="mb-3 rounded-lg border border-dashed border-ink-600 px-4 py-3 text-sm text-amber-300">운영자 계정이 없습니다. 직원 계정은 설정을 고칠 수 없으니 운영자 계정을 추가해 주세요.</p>}
           <ul className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
             {store.accounts.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="account-row">
                 <div className="min-w-0 flex-1">
                   <span className="font-mono text-sm font-semibold text-white">{a.login_id}</span>
                   {a.display_name && <span className="ml-2 text-sm text-ink-300">{a.display_name}</span>}
+                  {a.role === 'store_staff' && <span className="ml-2 align-middle"><Badge tone="blue">직원</Badge></span>}
                   <div className="text-xs text-ink-400">발급 {formatWhen(a.created_ms)}</div>
                 </div>
                 <Badge tone={a.is_active ? 'green' : 'red'}>{a.is_active ? '사용 중' : '중지됨'}</Badge>
@@ -277,6 +280,7 @@ export default function StoreDetail() {
               </li>
             ))}
           </ul>
+          </>
         )}
       </Card>
 

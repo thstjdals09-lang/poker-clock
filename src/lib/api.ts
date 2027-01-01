@@ -45,6 +45,8 @@ export function messageOf(err: unknown): string {
     return '로그인이 만료되었습니다. 다시 로그인해 주세요.'
   }
   if (/account or store is inactive|store required/i.test(message)) return '사용이 중지된 계정입니다. 관리자에게 문의해 주세요.'
+  // 열어 둔 화면에서 계정이 중지됐거나(직원·운영자), 직원 계정으로 운영자 기능을 부른 경우
+  if (/store account required|store operator required/i.test(message)) return '계정이 중지되었거나 이 계정으로는 할 수 없는 작업입니다. 새로 고친 뒤 다시 로그인해 주세요.'
   if (code === '42501' || /permission denied|row-level security|super admin required|login required/i.test(message)) {
     return '이 작업을 할 권한이 없습니다.'
   }

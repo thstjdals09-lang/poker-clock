@@ -1,6 +1,6 @@
 // 매장 대시보드: 지금 진행 중인 게임과 곧 시작할 게임을 한눈에, 바로 조작.
 import { Link } from 'react-router'
-import { useMyStore } from '../../auth/AuthProvider'
+import { useIsOperator, useMyStore } from '../../auth/AuthProvider'
 import { ClockRow } from '../../components/ClockRow'
 import { QuickControls } from '../../components/ClockControls'
 import { Button, Card, EmptyState, ErrorNote, Loading, PageHeader } from '../../components/ui'
@@ -66,6 +66,7 @@ function UsageCard() {
 
 export default function Dashboard() {
   const store = useMyStore()
+  const operator = useIsOperator()
   const { feed } = useStoreData()
   const statuses = useStatuses(feed.clocks)
 
@@ -86,12 +87,14 @@ export default function Dashboard() {
         actions={
           <>
             <Link to="/store/clocks"><Button>클락 실행</Button></Link>
-            <Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link>
+            {operator && <Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link>}
           </>
         }
       />
 
-      {feed.clocks.length === 0 ? (
+      {feed.clocks.length === 0 && !operator ? (
+        <EmptyState title="진행할 게임이 없습니다" description="운영자가 토너먼트를 만들면 이곳에 나타납니다." />
+      ) : feed.clocks.length === 0 ? (
         <EmptyState
           title="첫 토너먼트를 만들어 보세요"
           description="게임 이름만 정하면 기본 스트럭쳐(레벨 20분)로 바로 시작할 수 있습니다. 스트럭쳐와 시작 시간은 나중에 바꿔도 됩니다."
@@ -103,7 +106,7 @@ export default function Dashboard() {
           <Section title="시작 전" clocks={scheduled} empty="시작을 기다리는 게임이 없습니다" />
         </div>
       )}
-      <UsageCard />
+      {operator && <UsageCard />}
     </div>
   )
 }

@@ -4,7 +4,7 @@
 import { CloseIcon } from '../../components/icons'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { useMyStore } from '../../auth/AuthProvider'
+import { useIsOperator, useMyStore } from '../../auth/AuthProvider'
 import { ClockRow } from '../../components/ClockRow'
 import { QuickControls } from '../../components/ClockControls'
 import { BlockedNote, WINDOW_HINT, WindowState, useClockWindows, type WindowItem } from '../../components/ClockWindows'
@@ -32,6 +32,7 @@ const layoutNote = (config: LayoutConfig): string => {
 
 function Picker({ clocks, selected, onClose, onApply }: { clocks: ClockData[]; selected: string[]; onClose(): void; onApply(ids: string[]): void }) {
   const statuses = useStatuses(clocks)
+  const operator = useIsOperator()
   const [picked, setPicked] = useState<string[]>(selected)
   const toggle = (id: string) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.length >= MAX ? list : [...list, id]))
   const live = clocks.filter((c) => ['running', 'break', 'paused'].includes(statuses.get(c.id) ?? '')).map((c) => c.id)
@@ -47,7 +48,7 @@ function Picker({ clocks, selected, onClose, onApply }: { clocks: ClockData[]; s
         <Button size="sm" variant="ghost" onClick={() => setPicked([])}>모두 해제</Button>
       </div>
       {clocks.length === 0 ? (
-        <p className="text-sm text-ink-400">클락이 없습니다. 토너먼트를 먼저 만들어 주세요.</p>
+        <p className="text-sm text-ink-400">{operator ? '클락이 없습니다. 토너먼트를 먼저 만들어 주세요.' : '클락이 없습니다. 운영자가 토너먼트를 만들면 이곳에 나타납니다.'}</p>
       ) : (
         <ul className="divide-y divide-ink-700 rounded-xl border-2 border-ink-700">
           {clocks.map((c) => (
@@ -74,6 +75,7 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
   onChanged(): Promise<void>
 }) {
   const store = useMyStore()
+  const operator = useIsOperator()
   const feedback = useFeedback()
   const [name, setName] = useState('')
   const [run, busy] = useAction()
@@ -105,7 +107,7 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
 
   return (
     <Modal title="레이아웃" onClose={onClose} footer={<Button onClick={onClose}>닫기</Button>}>
-      <form
+      {operator && <><form
         className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
@@ -117,8 +119,8 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
         </Field>
         <Button type="submit" variant="primary" busy={busy} disabled={name.trim() === '' || current.ids.length === 0} className="mb-5" data-testid="layout-save">저장</Button>
       </form>
-      <p className="text-xs text-ink-400">창을 TV·모니터에 놓아 둔 채로 저장하면 창 자리도 함께 기억합니다. 불러오면 그 자리에 창이 열립니다.</p>
-      <p className="mt-4 mb-1.5 text-sm font-medium text-ink-100">저장한 레이아웃</p>
+      <p className="text-xs text-ink-400">창을 TV·모니터에 놓아 둔 채로 저장하면 창 자리도 함께 기억합니다. 불러오면 그 자리에 창이 열립니다.</p></>}
+      <p className={operator ? 'mt-4 mb-1.5 text-sm font-medium text-ink-100' : 'mb-1.5 text-sm font-medium text-ink-100'}>저장한 레이아웃</p>
       {layouts.length === 0 ? (
         <p className="text-sm text-ink-400">아직 없습니다.</p>
       ) : (
@@ -130,7 +132,7 @@ function Layouts({ layouts, current, onClose, onLoad, onChanged }: {
                 <span className="block text-xs text-ink-400">{layoutNote(l.config)}</span>
               </span>
               <Button size="sm" variant="primary" disabled={busy} onClick={() => onLoad(l)}>불러와서 열기</Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(l)}>삭제</Button>
+              {operator && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(l)}>삭제</Button>}
             </li>
           ))}
         </ul>

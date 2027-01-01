@@ -1,4 +1,5 @@
 // 클락 조작 화면: 미리보기 · 조작 버튼 · 레벨 목록 · 운영 기록.
+import { useIsOperator } from '../../auth/AuthProvider'
 import { AlertSoundButton } from '../../components/AlertSoundButton'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -52,6 +53,7 @@ function eventText(e: EventRow, timeline: Segment[]): string {
 
 /** 조작 버튼 묶음 */
 function ControlPad({ clock }: { clock: ClockData }) {
+  const operator = useIsOperator()
   const { send } = useStoreData()
   const feedback = useFeedback()
   const v = useClockView(clock)
@@ -117,14 +119,14 @@ function ControlPad({ clock }: { clock: ClockData }) {
         {v.status === 'paused' && <Button variant="primary" className={big} disabled={busy} onClick={() => void run('resume')} data-testid="cmd-resume">RESUME · 재개</Button>}
         {v.status === 'finished' && <Button className={big} disabled={busy} onClick={() => void run('reopen')}>다시 열기 (일시정지 상태로)</Button>}
       </div>
-      {empty && <p className="mt-2 text-sm text-amber-300">레벨이 없는 스트럭쳐라 시작할 수 없습니다. 토너먼트 설정에서 스트럭쳐를 선택해 주세요.</p>}
+      {empty && <p className="mt-2 text-sm text-amber-300">레벨이 없는 스트럭쳐라 시작할 수 없습니다. {operator ? '토너먼트 설정에서 스트럭쳐를 선택해 주세요.' : '운영자에게 스트럭쳐를 정해 달라고 요청해 주세요.'}</p>}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Button disabled={busy || !active || !manual || v.index <= 0} onClick={() => void run('prev')} data-testid="cmd-prev">‹ 이전 레벨</Button>
         <Button disabled={busy || !active || !manual} onClick={() => void confirmRun({ title: '이 레벨을 처음부터 다시 시작할까요?', body: '남은 시간이 이 레벨의 전체 시간으로 돌아갑니다.', confirmLabel: '처음부터' }, 'reset_level')}>레벨 처음부터</Button>
         <Button disabled={busy || !active || !manual || last} onClick={() => void run('next')} data-testid="cmd-next">다음 레벨 ›</Button>
       </div>
-      {!manual && <p className="mt-2 text-xs text-ink-400">이 게임은 수동 레벨 변경이 꺼져 있습니다 (스트럭쳐 설정).</p>}
+      {!manual && <p className="mt-2 text-xs text-ink-400">이 게임은 수동 레벨 변경이 꺼져 있습니다 ({operator ? '스트럭쳐 설정' : '운영자가 스트럭쳐 설정에서 켤 수 있습니다'}).</p>}
 
       <div className="mt-3">
         <p className="mb-1.5 text-xs font-medium text-ink-300">남은 시간 조정</p>
@@ -144,7 +146,7 @@ function ControlPad({ clock }: { clock: ClockData }) {
         <Button disabled={busy} onClick={() => void undo()} data-testid="cmd-undo">방금 조작 되돌리기</Button>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-ink-700 pt-3">
+      <div className={cx('mt-3 grid gap-2 border-t border-ink-700 pt-3', operator && 'grid-cols-2')}>
         <Button
           variant="danger"
           disabled={busy || v.status === 'finished' || v.status === 'scheduled'}
@@ -153,14 +155,15 @@ function ControlPad({ clock }: { clock: ClockData }) {
         >
           토너먼트 종료
         </Button>
-        <Button
+        {/* 초기화는 운영자만 (직원 계정의 요청은 서버가 거절한다) */}
+        {operator && <Button
           variant="danger"
           disabled={busy || v.status === 'scheduled'}
           onClick={() => void confirmRun({ title: '토너먼트를 처음으로 되돌릴까요?', body: 'LEVEL 1 의 시작 전 상태로 돌아갑니다. 잘못 눌렀다면 “방금 조작 되돌리기”로 복구할 수 있습니다.', confirmLabel: '처음으로', danger: true }, 'reset')}
           data-testid="cmd-reset"
         >
           토너먼트 초기화
-        </Button>
+        </Button>}
       </div>
       <p className="mt-3 hidden text-xs text-ink-400 lg:block">단축키: 스페이스 = 시작·일시정지·재개 / ← → = 이전·다음 레벨</p>
 
@@ -236,6 +239,7 @@ function LevelList({ clock }: { clock: ClockData }) {
 }
 
 function EventLog({ clock }: { clock: ClockData }) {
+  const operator = useIsOperator()
   const { send } = useStoreData()
   const feedback = useFeedback()
   const [run, busy] = useSender(send, clock)
@@ -272,7 +276,7 @@ function EventLog({ clock }: { clock: ClockData }) {
             <span className="ml-2 text-xs text-ink-300">{eventText(e, clock.timeline)}</span>
             {e.actor_name && <span className="ml-2 text-xs text-ink-400">{e.actor_name}</span>}
           </span>
-          {e.restorable && !e.undone_at && e.kind !== 'create' && (
+          {operator && e.restorable && !e.undone_at && e.kind !== 'create' && (
             <button type="button" disabled={busy} onClick={() => void restore(e)} className="flex-none rounded-lg border-2 border-ink-600 px-2 py-1 text-xs text-ink-200 hover:bg-ink-700 disabled:opacity-30">
               이 시점으로
             </button>
@@ -285,6 +289,7 @@ function EventLog({ clock }: { clock: ClockData }) {
 
 /** 인원·프라이즈: 엔트리·탈락·애드온을 누르는 대로 세고, 남은 인원·평균 스택·프라이즈 풀·오버레이를 보여 준다 */
 function CountPad({ clock }: { clock: ClockData }) {
+  const operator = useIsOperator()
   const { feed } = useStoreData()
   const feedback = useFeedback()
   const prize = usePrize(clock)
@@ -323,7 +328,7 @@ function CountPad({ clock }: { clock: ClockData }) {
     <Card className="p-4" data-testid="count-pad">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-white">인원 · 프라이즈</h2>
-        <Link to={`/store/tournaments/${clock.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white">바이인·개런티 설정</Link>
+        {operator && <Link to={`/store/tournaments/${clock.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white">바이인·개런티 설정</Link>}
       </div>
       <ul className="space-y-2">
         {rows.map((r) => (
@@ -357,13 +362,14 @@ function CountPad({ clock }: { clock: ClockData }) {
           ))}
         </ol>
       )}
-      {prize.pool === null && <p className="mt-3 text-xs text-ink-400">토너먼트 설정에서 바이인이나 개런티를 넣으면 프라이즈 풀과 오버레이가 계산됩니다.</p>}
+      {operator && prize.pool === null && <p className="mt-3 text-xs text-ink-400">토너먼트 설정에서 바이인이나 개런티를 넣으면 프라이즈 풀과 오버레이가 계산됩니다.</p>}
     </Card>
   )
 }
 
 /** TV·손님 화면 링크 */
 function ShareLinks({ clock }: { clock: ClockData }) {
+  const operator = useIsOperator()
   const feedback = useFeedback()
   const { feed } = useStoreData()
   const base = `${window.location.origin}${window.location.pathname}#/c/${clock.id}`
@@ -399,7 +405,7 @@ function ShareLinks({ clock }: { clock: ClockData }) {
         <a href={tvUrl} target="_blank" rel="noreferrer"><Button size="sm" variant="primary">TV 화면 열기</Button></a>
         <Button size="sm" onClick={() => void copy(tvUrl)}>TV 주소 복사</Button>
         {!needKey && <Button size="sm" onClick={() => void copy(base)}>손님용 주소 복사</Button>}
-        {needKey && <Button size="sm" variant="danger" onClick={() => void rotate()}>링크 새로 만들기</Button>}
+        {needKey && operator && <Button size="sm" variant="danger" onClick={() => void rotate()}>링크 새로 만들기</Button>}
       </div>
     </Card>
   )
@@ -430,6 +436,7 @@ export default function ClockControl() {
           {clock.name}
           {clock.label && <span className="ml-2 text-gold-300">{clock.label}</span>}
         </h1>
+        <Link to={`/store/seats/${clock.tournament_id}`} data-testid="control-seats"><Button size="sm">좌석 배치</Button></Link>
         <Header clock={clock} />
       </div>
 
@@ -472,12 +479,13 @@ export default function ClockControl() {
 
 function Header({ clock }: { clock: ClockData }) {
   const v = useClockView(clock)
+  const operator = useIsOperator()
   return (
     <div className="flex items-center gap-2">
       <StatusBadge status={publicStatus(v)} />
       {!clock.is_public && <Badge>비공개</Badge>}
       {clock.is_hidden && <Badge>손님 화면 숨김</Badge>}
-      <Link to={`/store/tournaments/${clock.tournament_id}`} className="text-sm text-ink-300 underline underline-offset-2 hover:text-white">토너먼트 설정</Link>
+      {operator && <Link to={`/store/tournaments/${clock.tournament_id}`} className="text-sm text-ink-300 underline underline-offset-2 hover:text-white">토너먼트 설정</Link>}
     </div>
   )
 }

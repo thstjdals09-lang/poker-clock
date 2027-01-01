@@ -107,6 +107,8 @@ export interface ClockData extends ClockState, ClockStateRow {
   /** 입상 비율(%), 1등부터 */
   payouts: unknown
   is_public: boolean
+  /** 손님에게 좌석표를 공개했는지 (켜져 있으면 손님 화면에 좌석표 링크가 나온다) */
+  seat_public?: boolean
   sort_order: number
   created_ms: number
   store: StoreBrief

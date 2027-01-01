@@ -3,12 +3,13 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { ErrorNote, Loading } from '../components/ui'
-import { useAuth, type Role } from './AuthProvider'
+import { sideOf, useAuth, type Role } from './AuthProvider'
 
-export const homeOf = (role: Role): string => (role === 'super_admin' ? '/admin' : '/store')
-export const loginOf = (role: Role): string => (role === 'super_admin' ? '/admin/login' : '/store/login')
+export const homeOf = (role: Role): string => (sideOf(role) === 'admin' ? '/admin' : '/store')
+export const loginOf = (role: Role): string => (sideOf(role) === 'admin' ? '/admin/login' : '/store/login')
 
-export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+/** role 은 어느 쪽 화면인지를 뜻한다: store_operator 로 두면 그 매장의 직원도 들어온다 (직원에게 닫을 화면은 OperatorOnly 로 감싼다) */
+export function RequireRole({ role, children }: { role: 'super_admin' | 'store_operator'; children: ReactNode }) {
   const auth = useAuth()
   const location = useLocation()
 
@@ -23,7 +24,7 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
   if (auth.status === 'out' || !auth.user) {
     return <Navigate to={loginOf(role)} replace state={{ from: location.pathname + location.search }} />
   }
-  if (auth.user.role !== role) return <Navigate to={homeOf(auth.user.role)} replace />
+  if (sideOf(auth.user.role) !== sideOf(role)) return <Navigate to={homeOf(auth.user.role)} replace />
   if (role === 'store_operator' && !auth.store) {
     return <div className="mx-auto max-w-md px-4 py-24"><ErrorNote message="매장 정보가 없는 계정입니다. 관리자에게 문의해 주세요." /></div>
   }

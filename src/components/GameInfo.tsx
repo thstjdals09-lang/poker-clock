@@ -1,4 +1,5 @@
 // 게임 정보 창: 인원·칩·프라이즈·입상 금액과 스트럭쳐 전체. 손님 게임 화면의 "게임 정보" 버튼으로 연다.
+import { Link } from 'react-router'
 import { useClockView, usePrize } from '../data/hooks'
 import { clockTitle, type ClockData } from '../data/types'
 import { formatChips, formatClock } from '../engine/clock'
@@ -43,6 +44,9 @@ export function GameInfo({ clock, onClose }: { clock: ClockData; onClose(): void
       <div data-testid="game-info">
         <p className="text-sm text-ink-300">{clock.store.name}</p>
         {clock.description && <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-ink-100 [overflow-wrap:anywhere]">{clock.description}</p>}
+        {clock.seat_public && (
+          <Link to={`/seats/${clock.tournament_id}`} className="mt-3 inline-block" data-testid="info-seats"><Button size="sm" variant="primary">좌석표 보기 · 내 자리 찾기</Button></Link>
+        )}
 
         {stats.length > 0 && (
           <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

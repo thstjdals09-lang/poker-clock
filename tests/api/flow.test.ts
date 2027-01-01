@@ -133,7 +133,7 @@ describe('계정 발급과 로그인', () => {
     expect(await adminCall(admin, { action: 'set_active', user_id: userId, active: false })).toMatchObject({ ok: true })
     // 이미 로그인해 있던 접속도 즉시 막힌다
     expect((await rpc(again, 'my_context')).active).toBe(false)
-    await expect(rpc(again, 'store_clocks')).rejects.toThrow(/store operator required/)
+    await expect(rpc(again, 'store_clocks')).rejects.toThrow(/store account required/)
     await expect(login(s.loginId, 'brand-new-pass-1')).rejects.toThrow(/banned/i)
 
     expect(await adminCall(admin, { action: 'set_active', user_id: userId, active: true })).toMatchObject({ ok: true })

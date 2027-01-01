@@ -1,6 +1,7 @@
 // 클락 실행: 우리 매장의 모든 클락을 토너먼트별로 모아 보고 바로 조작한다.
 import { useMemo } from 'react'
 import { Link } from 'react-router'
+import { useIsOperator } from '../../auth/AuthProvider'
 import { ClockRow } from '../../components/ClockRow'
 import { QuickControls } from '../../components/ClockControls'
 import { Badge, Button, Card, EmptyState, ErrorNote, Loading, PageHeader } from '../../components/ui'
@@ -10,6 +11,7 @@ import { useStoreData } from './StoreLayout'
 
 export default function Clocks() {
   const { feed, send } = useStoreData()
+  const operator = useIsOperator()
 
   const groups = useMemo(() => {
     const map = new Map<string, ClockData[]>()
@@ -29,13 +31,13 @@ export default function Clocks() {
       <PageHeader
         title="클락 실행"
         description="게임을 누르면 조작 화면이 열립니다. 자주 쓰는 조작은 목록에서 바로 할 수 있습니다."
-        actions={<><Link to="/store/multi"><Button>멀티 클락</Button></Link><Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link></>}
+        actions={<><Link to="/store/multi"><Button>멀티 클락</Button></Link>{operator && <Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트</Button></Link>}</>}
       />
       {groups.length === 0 ? (
         <EmptyState
           title="실행할 클락이 없습니다"
-          description="토너먼트를 만들면 클락이 함께 만들어집니다."
-          action={<Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트 만들기</Button></Link>}
+          description={operator ? '토너먼트를 만들면 클락이 함께 만들어집니다.' : '운영자가 토너먼트를 만들면 이곳에 나타납니다.'}
+          action={operator ? <Link to="/store/tournaments/new"><Button variant="primary">새 토너먼트 만들기</Button></Link> : undefined}
         />
       ) : (
         <div className="space-y-4">
@@ -50,7 +52,10 @@ export default function Clocks() {
                     {!first.is_public && <Badge>비공개</Badge>}
                     <span className="text-xs text-ink-400">{first.structure_name}</span>
                   </div>
-                  <Link to={`/store/tournaments/${first.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white">토너먼트 설정</Link>
+                  <div className="flex flex-none items-center gap-3">
+                    <Link to={`/store/seats/${first.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white" data-testid="seat-link">좌석 배치</Link>
+                    {operator && <Link to={`/store/tournaments/${first.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white">토너먼트 설정</Link>}
+                  </div>
                 </div>
                 <ul className="divide-y divide-ink-700">
                   {clocks.map((c) => (

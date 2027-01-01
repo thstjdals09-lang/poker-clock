@@ -1,5 +1,5 @@
 // 주소와 화면 연결.
-//   손님:   /  ·  /schedule  ·  /s/{매장}  ·  /c/{클락}  ·  /apply  ·  /terms
+//   손님:   /  ·  /schedule  ·  /s/{매장}  ·  /c/{클락}  ·  /seats/{게임}  ·  /apply  ·  /terms
 //   매장:   /store/login  ·  /store/...
 //   관리자: /admin/login  ·  /admin/...
 // 손님 화면과 운영 화면은 코드 묶음도 나뉜다. 손님이 받는 파일에는 운영 화면 코드가 들어 있지 않다.
@@ -13,6 +13,7 @@ import GuestLayout from './pages/guest/GuestLayout'
 import Lobby from './pages/guest/Lobby'
 import Apply from './pages/guest/Apply'
 import Schedule from './pages/guest/Schedule'
+import SeatsPage from './pages/guest/SeatsPage'
 import Terms from './pages/guest/Terms'
 import StorePage from './pages/guest/StorePage'
 
@@ -53,6 +54,7 @@ const router = createHashRouter([
           { path: '/', element: <Lobby /> },
           { path: 'schedule', element: <Schedule /> },
           { path: 's/:slug', element: <StorePage /> },
+          { path: 'seats/:tournamentId', element: <SeatsPage /> },
           { path: 'apply', element: <Apply /> },
           { path: 'terms', element: <Terms /> },
           // 예전 손님용 멀티뷰 주소. 지금은 매장 운영 화면(/store/multi)에만 있다.
@@ -69,20 +71,29 @@ const router = createHashRouter([
             path: 'store',
             ...page(() => import('./pages/store/StoreLayout')),
             children: [
+              // 직원도 쓰는 화면: 진행 조작과 내 계정
               { index: true, ...page(() => import('./pages/store/Dashboard')) },
-              { path: 'tournaments', ...page(() => import('./pages/store/Tournaments')) },
-              { path: 'tournaments/:tournamentId', ...page(() => import('./pages/store/TournamentEdit')) },
               { path: 'clocks', ...page(() => import('./pages/store/Clocks')) },
               { path: 'clocks/:clockId', ...page(() => import('./pages/store/ClockControl')) },
               { path: 'multi', ...page(() => import('./pages/store/StoreMulti')) },
-              { path: 'structures', ...page(() => import('./pages/store/Structures')) },
-              { path: 'structures/:structureId', ...page(() => import('./pages/store/StructureEdit')) },
-              { path: 'tournaments/:tournamentId/design', lazy: async () => ({ Component: (await import('./pages/store/DesignEdit')).TournamentDesign }) },
-              { path: 'designs', ...page(() => import('./pages/store/Designs')) },
-              { path: 'designs/:designId', ...page(() => import('./pages/store/DesignEdit')) },
-              { path: 'promos', ...page(() => import('./pages/store/Promos')) },
-              { path: 'poster', ...page(() => import('./pages/store/QrPoster')) },
+              { path: 'seats/:tournamentId', ...page(() => import('./pages/store/Seats')) },
               { path: 'settings', ...page(() => import('./pages/store/Settings')) },
+              // 운영자만 쓰는 화면
+              {
+                ...page(() => import('./pages/store/OperatorOnly')),
+                children: [
+                  { path: 'tournaments', ...page(() => import('./pages/store/Tournaments')) },
+                  { path: 'tournaments/:tournamentId', ...page(() => import('./pages/store/TournamentEdit')) },
+                  { path: 'structures', ...page(() => import('./pages/store/Structures')) },
+                  { path: 'structures/:structureId', ...page(() => import('./pages/store/StructureEdit')) },
+                  { path: 'tournaments/:tournamentId/design', lazy: async () => ({ Component: (await import('./pages/store/DesignEdit')).TournamentDesign }) },
+                  { path: 'designs', ...page(() => import('./pages/store/Designs')) },
+                  { path: 'designs/:designId', ...page(() => import('./pages/store/DesignEdit')) },
+                  { path: 'promos', ...page(() => import('./pages/store/Promos')) },
+                  { path: 'poster', ...page(() => import('./pages/store/QrPoster')) },
+                  { path: 'staff', ...page(() => import('./pages/store/Staff')) },
+                ],
+              },
             ],
           },
           {

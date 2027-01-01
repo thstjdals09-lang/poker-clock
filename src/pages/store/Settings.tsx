@@ -1,6 +1,6 @@
 // 매장 정보 및 계정 설정.
 import { useEffect, useRef, useState } from 'react'
-import { useAuth, useMyStore } from '../../auth/AuthProvider'
+import { useAuth, useIsOperator, useMyStore } from '../../auth/AuthProvider'
 import { Button, Card, Field, Input, PageHeader, Textarea, Toggle, cx, useAction, useFeedback } from '../../components/ui'
 import { useQuery } from '../../data/hooks'
 import { LINK_LABEL_MAX, LINK_LIMIT, cleanLinks, isHttpUrl, normalizeUrl } from '../../data/promos'
@@ -261,7 +261,7 @@ function Account() {
       <h2 className="text-base font-bold text-white">계정</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="아이디" hint="아이디는 바꿀 수 없습니다."><Input value={user.login_id} readOnly disabled /></Field>
-        <Field label="표시 이름" hint="운영 기록에 누가 조작했는지 이 이름으로 남습니다.">
+        <Field label="표시 이름" hint={user.role === 'store_staff' ? '운영 기록에 이 이름과 아이디가 함께 남습니다.' : '운영 기록에 누가 조작했는지 이 이름으로 남습니다.'}>
           <div className="flex gap-2">
             <Input value={name} maxLength={40} name="display_name" onChange={(e) => setName(e.target.value)} />
             <Button busy={busy} disabled={name.trim() === user.display_name} onClick={() => void saveName()}>저장</Button>
@@ -284,7 +284,7 @@ function Account() {
           <Field label="새 비밀번호 확인"><Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Field>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-ink-400">비밀번호를 잊었다면 서비스 관리자에게 재설정을 요청해 주세요.</p>
+          <p className="text-xs text-ink-400">{user.role === 'store_staff' ? '비밀번호를 잊었다면 매장 운영자에게 재설정을 요청해 주세요.' : '비밀번호를 잊었다면 서비스 관리자에게 재설정을 요청해 주세요.'}</p>
           <Button type="submit" variant="primary" busy={busy} disabled={current === '' || next === '' || again === ''} data-testid="password-save">비밀번호 변경</Button>
         </div>
       </form>
@@ -293,6 +293,15 @@ function Account() {
 }
 
 export default function Settings() {
+  // 직원: 매장 정보는 보거나 고칠 수 없고, 자기 이름과 비밀번호만 바꾼다
+  if (!useIsOperator()) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="내 계정" description="운영 기록에 남는 이름과 비밀번호를 바꿉니다." />
+        <Account />
+      </div>
+    )
+  }
   return (
     <div className="space-y-5">
       <PageHeader title="매장·계정 설정" description="손님에게 보이는 매장 정보와 로그인 계정을 관리합니다." />

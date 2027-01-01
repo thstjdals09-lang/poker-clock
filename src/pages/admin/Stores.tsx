@@ -10,11 +10,17 @@ import { staff } from '../../lib/supabase'
 
 export interface AdminAccount {
   id: string
+  /** store_operator(운영자) 또는 store_staff(직원) */
+  role?: string
   login_id: string
   display_name: string
   is_active: boolean
   created_ms: number
 }
+
+/** 매장을 관리할 수 있는 계정 (직원 계정은 설정을 고칠 수 없으므로 세지 않는다) */
+export const operatorsOf = (s: AdminStore): AdminAccount[] => s.accounts.filter((a) => a.role !== 'store_staff')
+export const staffCount = (s: AdminStore): number => s.accounts.filter((a) => a.role === 'store_staff').length
 
 export interface AdminStore {
   id: string
@@ -186,7 +192,8 @@ export default function Stores() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-ink-200">
-                        {s.accounts.length === 0 ? <span className="text-amber-300">계정 없음</span> : s.accounts.map((a) => a.login_id).join(', ')}
+                        {operatorsOf(s).length === 0 ? <span className="text-amber-300">운영자 계정 없음</span> : operatorsOf(s).map((a) => a.login_id).join(', ')}
+                        {staffCount(s) > 0 && <span className="ml-1 text-xs text-ink-400">· 직원 {staffCount(s)}명</span>}
                       </td>
                       <td className="px-4 py-3 text-right font-num text-ink-100">{s.clocks_live} / {s.clocks_total}</td>
                       <td className="px-4 py-3 text-right font-num text-ink-100">{s.tournaments}</td>

@@ -178,8 +178,8 @@ describe('매장 격리', () => {
     expect((await su.q(`select 1 from public.tournaments where id = $1`, [bTournament])).length).toBe(1)
     await su.q(`update public.tournaments set name = 'admin edit' where id = $1`, [bTournament])
     expect((await sql(`select name from public.tournaments where id = $1`, [bTournament]))[0].name).toBe('B 비밀 게임')
-    await expect(su.rpc('store_clocks')).rejects.toThrow(/store operator required/)
-    await expect(su.rpc('clock_command', { p_clock_id: bClock, p_cmd: 'start' })).rejects.toThrow(/store operator required/)
+    await expect(su.rpc('store_clocks')).rejects.toThrow(/store account required/)
+    await expect(su.rpc('clock_command', { p_clock_id: bClock, p_cmd: 'start' })).rejects.toThrow(/store account required/)
   })
 
   it('로그인하지 않았거나 계정 정보가 없는 토큰은 아무것도 못 한다', async () => {
@@ -187,7 +187,7 @@ describe('매장 격리', () => {
     expect((await ghost.q(`select 1 from public.tournaments`)).length).toBe(0)
     expect((await ghost.q(`select 1 from public.stores`)).length).toBe(0)
     expect(await ghost.rpc('my_context')).toBeNull()
-    await expect(ghost.rpc('store_clocks')).rejects.toThrow(/store operator required/)
+    await expect(ghost.rpc('store_clocks')).rejects.toThrow(/store account required/)
     await expect(ghost.rpc('create_tournament', { p: { name: 'x' } })).rejects.toThrow(/store operator required/)
   })
 
@@ -198,7 +198,7 @@ describe('매장 격리', () => {
 
     await sql(`update public.users set is_active = false where id = $1`, [c.userId])
     expect((await c.user.q(`select 1 from public.tournaments`)).length).toBe(0)
-    await expect(cmd(c.user, clock_id, 'start')).rejects.toThrow(/store operator required/)
+    await expect(cmd(c.user, clock_id, 'start')).rejects.toThrow(/store account required/)
     expect(await c.user.rpc('my_context')).toMatchObject({ active: false })
 
     await sql(`update public.users set is_active = true where id = $1`, [c.userId])
@@ -206,7 +206,7 @@ describe('매장 격리', () => {
 
     await sql(`update public.stores set is_active = false where id = $1`, [c.storeId])
     expect((await c.user.q(`select 1 from public.tournaments`)).length).toBe(0)
-    await expect(c.user.rpc('store_clocks')).rejects.toThrow(/store operator required/)
+    await expect(c.user.rpc('store_clocks')).rejects.toThrow(/store account required/)
     expect(await c.user.rpc('my_context')).toMatchObject({ active: false })
   })
 })

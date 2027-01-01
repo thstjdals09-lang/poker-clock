@@ -65,7 +65,7 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
     const open: string[] = []
     const tables = [
       'stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'break_videos', 'promos',
-      'store_applications', 'promo_reports', 'usage_daily', 'client_errors', 'rate_hits',
+      'store_applications', 'promo_reports', 'usage_daily', 'client_errors', 'rate_hits', 'seat_players', 'seat_settings',
     ]
     for (const table of tables) {
       const res = await guest.from(table).select('*').limit(1)
@@ -86,11 +86,14 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
       ['admin_errors', {}],
       ['repeat_materialize', {}],
       ['shared_structures', {}],
+      ['staff_set_active', { p_user_id: NOBODY, p_active: true }],
+      ['seat_chart', { p_tournament_id: NOBODY }],
+      ['seat_add', { p_tournament_id: NOBODY, p_names: ['verify'] }],
     ] as const) {
       const res = await guest.rpc(fn, args)
       if (!res.error) openFns.push(fn)
     }
-    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 11개 모두 거절')
+    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 14개 모두 거절')
 
     // 3. 실시간 채널
     const lobbyStatus = await subscribe(guest, 'lobby')

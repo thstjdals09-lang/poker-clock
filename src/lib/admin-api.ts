@@ -1,4 +1,4 @@
-// 최고 관리자의 계정 관리 요청 (Edge Function admin-users).
+// 계정 관리 요청 (Edge Function admin-users): 최고 관리자의 매장·계정 관리와, 매장 운영자의 직원 계정 관리(staff_*).
 // 로그인 계정을 만들고 지우는 일은 서비스 권한이 필요해 화면에서 직접 할 수 없다.
 import { ApiError, userError } from './api'
 import { staff } from './supabase'

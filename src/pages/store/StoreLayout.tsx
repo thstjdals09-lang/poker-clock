@@ -1,7 +1,7 @@
 // 매장 운영 화면의 틀: 메뉴와, 모든 메뉴가 함께 쓰는 "우리 매장 클락" 실시간 목록.
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { NavLink, Outlet, useSearchParams } from 'react-router'
-import { useAuth, useMyStore } from '../../auth/AuthProvider'
+import { useAuth, useIsOperator, useMyStore } from '../../auth/AuthProvider'
 import { RequireRole } from '../../auth/RequireRole'
 import { LiveNote } from '../../components/status'
 import { useClockSend } from '../../components/ClockControls'
@@ -28,21 +28,24 @@ export function useStoreData(): StoreData {
   return value
 }
 
-const MENU: { to: string; label: string; end?: boolean }[] = [
-  { to: '/store', label: '대시보드', end: true },
+/** staff: 직원 계정에도 보이는 메뉴 (나머지는 운영자만) */
+const MENU: { to: string; label: string; end?: boolean; staff?: boolean; staffLabel?: string }[] = [
+  { to: '/store', label: '대시보드', end: true, staff: true },
   { to: '/store/tournaments', label: '토너먼트 관리' },
-  { to: '/store/clocks', label: '클락 실행' },
-  { to: '/store/multi', label: '멀티 클락' },
+  { to: '/store/clocks', label: '클락 실행', staff: true },
+  { to: '/store/multi', label: '멀티 클락', staff: true },
   { to: '/store/structures', label: '스트럭쳐 관리' },
   { to: '/store/designs', label: '디자인 관리' },
   { to: '/store/promos', label: '홍보물 관리' },
   { to: '/store/poster', label: 'QR 포스터' },
-  { to: '/store/settings', label: '매장·계정 설정' },
+  { to: '/store/staff', label: '직원 계정' },
+  { to: '/store/settings', label: '매장·계정 설정', staff: true, staffLabel: '내 계정' },
 ]
 
 function Shell({ children }: { children: ReactNode }) {
   const auth = useAuth()
   const store = useMyStore()
+  const operator = useIsOperator()
   const feed = useClockFeed(`staff:${store.id}`, () => staffSource(store.id))
 
   const send = useClockSend(feed)
@@ -84,7 +87,7 @@ function Shell({ children }: { children: ReactNode }) {
               <CatMark className="h-8 flex-none text-gold-400 lg:hidden" />
               <div className="min-w-0">
                 <p className="truncate text-base font-extrabold text-white" data-testid="store-name">{store.name}</p>
-                <p className="truncate text-xs text-ink-300">{auth.user?.display_name || auth.user?.login_id}</p>
+                <p className="truncate text-xs text-ink-300" data-testid="store-user">{auth.user?.display_name || auth.user?.login_id}{!operator && ' · 직원'}</p>
               </div>
             </div>
             <div className="flex flex-none items-center gap-2 lg:mt-3">
@@ -94,12 +97,12 @@ function Shell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 pb-2 lg:flex-col lg:overflow-visible" aria-label="매장 메뉴">
-            {MENU.map((m) => <NavLink key={m.to} to={m.to} end={m.end} className={item}>{m.label}</NavLink>)}
+            {MENU.filter((m) => operator || m.staff).map((m) => <NavLink key={m.to} to={m.to} end={m.end} className={item}>{(!operator && m.staffLabel) || m.label}</NavLink>)}
           </nav>
         </aside>}
         <main className="min-w-0 px-4 py-5 sm:px-6">
           <div className="mx-auto max-w-6xl">
-            {!store.is_listed && (
+            {operator && !store.is_listed && (
               <p className="mb-4 rounded-xl border-2 border-ink-600 bg-ink-850 px-4 py-2 text-xs text-ink-300">
                 이 매장은 손님 화면의 전체 목록에 표시되지 않도록 설정돼 있습니다. (매장·계정 설정에서 바꿀 수 있습니다)
               </p>

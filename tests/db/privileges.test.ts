@@ -5,7 +5,7 @@ import { closeDb, guest, sql } from './helpers.ts'
 afterAll(closeDb)
 
 const PUBLIC_FUNCTIONS = [
-  'apply_store', 'public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_store',
+  'apply_store', 'public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_seats', 'public_store',
   'report_error', 'report_promo', 'server_now', 'track_view',
 ]
 const AUTHENTICATED_FUNCTIONS = [
@@ -13,7 +13,8 @@ const AUTHENTICATED_FUNCTIONS = [
   'admin_retire_admin', 'admin_set_application', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_sort_break_videos', 'admin_stores',
   'admin_update_store', 'admin_usage', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
   'group_command', 'import_structure', 'my_context', 'my_storage_usage', 'my_usage', 'repeat_materialize', 'rotate_display_key', 'save_structure',
-  'shared_structures', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count', 'update_my_profile',
+  'seat_add', 'seat_balance', 'seat_chart', 'seat_clear', 'seat_draw', 'seat_player', 'seat_set_public', 'seat_setup', 'seat_table',
+  'shared_structures', 'staff_set_active', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count', 'update_my_profile',
 ]
 
 describe('테이블 권한', () => {
@@ -53,6 +54,8 @@ describe('테이블 권한', () => {
     expect(Object.fromEntries(rows.map((r) => [r.relname, r.privs]))).toEqual({
       // 신청·신고·통계·오류 기록은 테이블을 열지 않는다 (함수로만 드나든다)
       client_errors: '', promo_reports: '', rate_hits: '', rate_salt: '', store_applications: '', usage_daily: '',
+      // 좌석 배치도 테이블을 열지 않는다 (읽기·쓰기 모두 함수로만)
+      seat_players: '', seat_settings: '',
       break_videos: 'select,insert,update,delete',
       clock_events: 'select',
       clock_groups: 'select,insert,update,delete',
@@ -107,7 +110,7 @@ describe('함수 실행 권한', () => {
 
   it('내부(app) 함수는 정책에 필요한 것만 열려 있다', async () => {
     // url_ok 는 홍보물 링크 제약이 부른다 (제약은 행을 쓰는 계정의 권한으로 함수를 실행한다)
-    const expected = ['can_upload', 'current_store_id', 'is_super_admin', 'require_store', 'require_super_admin', 'url_ok']
+    const expected = ['can_upload', 'current_store_id', 'is_super_admin', 'member_store_id', 'require_store', 'require_super_admin', 'url_ok']
     expect((await executable('anon', 'app')).map((r) => r.proname)).toEqual(expected)
     expect((await executable('authenticated', 'app')).map((r) => r.proname)).toEqual(expected)
   })

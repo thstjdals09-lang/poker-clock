@@ -1,6 +1,6 @@
 // 클락 그룹: 여러 클락을 묶어 한 번에 조작한다 (예: 같은 게임의 TABLE A·B·C 를 동시에 시작).
 import { useMemo, useState } from 'react'
-import { useMyStore } from '../../auth/AuthProvider'
+import { useIsOperator, useMyStore } from '../../auth/AuthProvider'
 import { StatusBadge } from '../../components/status'
 import { Button, Card, Field, Input, Modal, useAction, useFeedback } from '../../components/ui'
 import { groupCommand, type ClockCommand } from '../../data/commands'
@@ -88,6 +88,7 @@ function GroupDialog({ group, groups, onClose, onSaved }: { group: GroupRow | nu
 
 export function ClockGroups() {
   const store = useMyStore()
+  const operator = useIsOperator()
   const feedback = useFeedback()
   const { feed } = useStoreData()
   const q = useQuery('clock-groups', loadGroups, { client: staff(), topic: `ops:${store.id}`, tables: ['clock_groups'] })
@@ -135,6 +136,9 @@ export function ClockGroups() {
     if (g) await act(g, 'break_start', { duration_sec: Math.round(minutes * 60) })
   }
 
+  // 직원은 그룹을 만들 수 없다: 운영자가 만든 그룹이 없으면 이 칸을 보여 주지 않는다
+  if (!operator && groups.length === 0) return null
+
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-700 px-4 py-2.5">
@@ -142,7 +146,7 @@ export function ClockGroups() {
           <h2 className="text-sm font-bold text-white">그룹 동시 조작</h2>
           <p className="text-xs text-ink-400">여러 클락을 묶어 두면 한 번에 시작·일시정지·레벨 이동을 할 수 있습니다.</p>
         </div>
-        <Button size="sm" onClick={() => setEditing('new')} disabled={feed.clocks.length === 0} data-testid="group-new">새 그룹</Button>
+        {operator && <Button size="sm" onClick={() => setEditing('new')} disabled={feed.clocks.length === 0} data-testid="group-new">새 그룹</Button>}
       </div>
       {groups.length === 0 ? (
         <p className="px-4 py-4 text-sm text-ink-400">{q.error ?? (q.loading ? '불러오는 중…' : '아직 그룹이 없습니다.')}</p>
@@ -176,9 +180,13 @@ export function ClockGroups() {
                   <Button size="sm" disabled={busy || !active} onClick={() => setBreaking(g)}>브레이크</Button>
                   <Button size="sm" disabled={busy || !has('break')} onClick={() => void act(g, 'break_end')}>브레이크 종료</Button>
                   <Button size="sm" variant="danger" disabled={busy || !active} onClick={() => void finish(g)}>모두 종료</Button>
-                  <span className="mx-0.5 hidden h-5 w-px bg-ink-600 sm:block" />
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(g)}>편집</Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(g)}>삭제</Button>
+                  {operator && (
+                    <>
+                      <span className="mx-0.5 hidden h-5 w-px bg-ink-600 sm:block" />
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(g)}>편집</Button>
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(g)}>삭제</Button>
+                    </>
+                  )}
                 </div>
               </li>
             )

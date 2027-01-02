@@ -124,7 +124,7 @@ describe('오버레이 순위', () => {
     await expect.poll(() => card(page, 'RANK TODAY').count(), { timeout: 8000 }).toBe(0)
   })
 
-  test('레지 상태가 함께 나오고, 끝난 게임은 순위에서 빠진다', async () => {
+  test('레지 상태가 함께 나오고, 레지가 마감되거나 끝난 게임은 순위에서 빠진다', async () => {
     const page = guest.page
     const a = card(page, 'RANK A').filter({ hasNotText: 'RANK A2' })
     // 시작하면 레지 마감까지 남은 시간이 흐른다 (LEVEL 1 이 끝날 때 마감, 10분)
@@ -132,8 +132,15 @@ describe('오버레이 순위', () => {
     await expect.poll(() => a.getByTestId('overlay-reg').innerText(), { timeout: 8000 }).toMatch(/^레지 마감까지 (09:5\d|10:00)$/)
     // 다음 레벨로 넘기면 레지 마감
     await rpc(store.c, 'clock_command', { p_clock_id: ids['RANK A'].clock_id, p_cmd: 'next', p_args: {} })
-    await expect.poll(() => a.getByTestId('overlay-reg').innerText(), { timeout: 8000 }).toBe('레지 마감')
-    expect(await a.getByTestId('overlay-percent').innerText(), '퍼센트는 그대로').toBe('40%')
+    // 더 들어갈 수 없는 게임은 순위에서 빠진다 (레지 마감 레벨을 정하지 않은 A2 는 남는다)
+    await expect.poll(() => board(page), { timeout: 8000 }).toEqual(['1위 RANK B 90%', '2위 RANK A2 40%', '3위 RANK C 25%'])
+    // 매장별 게임 목록에는 그대로 있고, 오버레이 딱지도 그대로다
+    const row = page.getByTestId('clock-row').filter({ hasText: 'RANK A' }).filter({ hasNotText: 'RANK A2' }).first()
+    expect(await row.locator('[data-tag="overlay"]').innerText()).toBe('오버레이 40%')
+    // 앞 레벨로 되돌리면(레지가 다시 열리면) 순위에 돌아온다
+    await rpc(store.c, 'clock_command', { p_clock_id: ids['RANK A'].clock_id, p_cmd: 'prev', p_args: {} })
+    await expect.poll(() => board(page), { timeout: 8000 }).toEqual(['1위 RANK B 90%', '2위 RANK A 40%', '2위 RANK A2 40%', '4위 RANK C 25%'])
+    await expect.poll(() => a.getByTestId('overlay-reg').innerText(), { timeout: 8000 }).toMatch(/^레지 마감까지 /)
     // 게임이 끝나면 순위에서 빠진다
     await rpc(store.c, 'clock_command', { p_clock_id: ids['RANK A2'].clock_id, p_cmd: 'start', p_args: {} })
     await rpc(store.c, 'clock_command', { p_clock_id: ids['RANK A2'].clock_id, p_cmd: 'finish', p_args: {} })

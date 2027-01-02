@@ -79,6 +79,16 @@ export function useStatuses(clocks: ClockData[]): Map<string, PublicStatus> {
   }, [clocks, key])
 }
 
+/** 레지가 마감된 클락의 id 들. 마감되는 순간에만 다시 그린다 (레지 마감 레벨을 정하지 않은 게임은 들어가지 않는다). */
+export function useRegClosed(clocks: ClockData[]): Set<string> {
+  const key = useSyncExternalStore(subscribeTick, () => clocks.map((c) => {
+    if (c.reg_close_level == null) return '0'
+    const reg = deriveRegistration(c.timeline, deriveClock(c, tickNow()), { level: c.reg_close_level, afterBreak: c.reg_close_after_break === true })
+    return reg?.closed ? '1' : '0'
+  }).join(''))
+  return useMemo(() => new Set(clocks.filter((_, i) => key[i] === '1').map((c) => c.id)), [clocks, key])
+}
+
 /** 1분마다 바뀌는 값. 날짜가 넘어가거나 시작 시각이 가까워졌을 때 목록을 다시 고르게 하는 데 쓴다 */
 export function useServerMinute(): number {
   return useSyncExternalStore(subscribeTick, () => Math.floor(tickNow() / 60000))

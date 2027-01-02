@@ -8,7 +8,7 @@ import { LiveNote } from '../../components/status'
 import { Emblem, SectionTitle, Ticker } from '../../components/Brand'
 import { FavoriteButton } from '../../components/Favorite'
 import { Button, EmptyState, ErrorNote, Input, Select, cx } from '../../components/ui'
-import { prizeOf, useClockFeed, useClockView, useRegistration, useServerMinute, useStatuses } from '../../data/hooks'
+import { prizeOf, useClockFeed, useClockView, useRegClosed, useRegistration, useServerMinute, useStatuses } from '../../data/hooks'
 import { seoulDate } from '../../data/promos'
 import { lobbySource } from '../../data/sources'
 import type { ClockData, Promo, PublicStore } from '../../data/types'
@@ -155,6 +155,7 @@ export default function Lobby() {
   const [allOverlays, setAllOverlays] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const statuses = useStatuses(feed.clocks)
+  const regClosed = useRegClosed(feed.clocks)
   useEffect(() => trackView('lobby'), [])
 
   const stores = useMemo(() => feed.extra?.stores ?? [], [feed.extra])
@@ -218,13 +219,16 @@ export default function Lobby() {
   }, [stores, feed.clocks, statuses, filter, inScope, q, favorites, today, minute])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // 오버레이 순위: 오늘의 게임 중 아직 끝나지 않은 것만, 게임마다 한 번(테이블이 여러 개여도). 개런티에서 모자라는 퍼센트가 큰 순서.
+  // 레지가 마감된 게임은 뺀다 (사용자 결정, 2027-01-02): 더 들어갈 수 없는 게임이 순위 자리를 차지하지 않게. 매장별 목록에는 그대로 남는다.
   // 내일 이후의 게임은 넣지 않는다 (매주 반복하는 게임이 며칠 치씩 "100%"로 순위를 채우지 않게. 매장별 목록과 같은 기준)
   const overlays = useMemo(() => {
     const seen = new Set<string>()
     const list: { clock: ClockData; prize: PrizeView }[] = []
+    // 테이블이 여러 개인 게임은 한 테이블이라도 레지가 마감됐으면 마감으로 본다 (아직 시작하지 않은 예비 테이블 때문에 남지 않게)
+    const closed = new Set(feed.clocks.filter((c) => regClosed.has(c.id)).map((c) => c.tournament_id))
     for (const c of feed.clocks) {
       if (seen.has(c.tournament_id) || statuses.get(c.id) === 'finished') continue
-      if (!inScope(c.store_id)) continue
+      if (!inScope(c.store_id) || closed.has(c.tournament_id)) continue
       if (!listedToday({ start_ms: c.start_ms, event_date: c.event_date, status: statuses.get(c.id) ?? 'scheduled' }, nowMs)) continue
       const prize = prizeOf(c)
       if (prize.overlay <= 0 || !prize.pool) continue
@@ -238,7 +242,7 @@ export default function Lobby() {
       started(a.clock) - started(b.clock)
       || (a.clock.start_ms ?? Infinity) - (b.clock.start_ms ?? Infinity)
       || a.clock.name.localeCompare(b.clock.name, 'ko'))
-  }, [feed.clocks, statuses, inScope, today, minute])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [feed.clocks, statuses, regClosed, inScope, today, minute])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const liveCount = feed.clocks.filter((c) => {
     const s = statuses.get(c.id)
@@ -306,7 +310,7 @@ export default function Lobby() {
         <section className="mb-8" aria-labelledby="lobby-overlays" data-testid="overlay-section">
           <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
             <SectionTitle id="lobby-overlays" count={overlays.length}>오버레이 순위</SectionTitle>
-            <p className="min-w-0 flex-1 basis-56 text-xs text-ink-300">개런티를 아직 다 채우지 못한 오늘의 게임입니다. 숫자는 개런티에서 모자라는 비율이고, 모자라는 만큼 매장이 채웁니다.</p>
+            <p className="min-w-0 flex-1 basis-56 text-xs text-ink-300">지금 참가할 수 있는 오늘의 게임 가운데 개런티를 아직 다 채우지 못한 게임입니다. 숫자는 개런티에서 모자라는 비율이고, 모자라는 만큼 매장이 채웁니다. 레지가 마감되면 순위에서 빠집니다.</p>
           </div>
           <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {(allOverlays ? overlays : overlays.slice(0, OVERLAY_FOLD)).map((o) => (

@@ -113,6 +113,8 @@ describe.each(VIEWPORTS)('화면 크기 $name ($width x $height)', (vp) => {
       ['structures', '/store/structures', '[data-testid="structure-card"]'],
       ['structure', `/store/structures/${structureId}`, '[data-testid="row-level"]'],
       ['settings', '/store/settings', '[data-testid="storage-usage"]'],
+      ['tickets', '/store/tickets', '[data-testid="tickets-members"]'],
+      ['ticket-desk', `/store/tickets/${tournamentId}`, '[data-testid="ticket-off"]'],
     ]
     for (const [name, path, ready] of pages) {
       await op.page.goto(appUrl(path))
@@ -131,7 +133,7 @@ describe.each(VIEWPORTS)('화면 크기 $name ($width x $height)', (vp) => {
 
   test('관리자 화면(매장 목록·진행 현황·설정)이 가로로 넘치지 않는다', async () => {
     await admin.page.setViewportSize(size)
-    for (const [name, path] of [['stores', '/admin'], ['live', '/admin/live'], ['settings', '/admin/settings']] as const) {
+    for (const [name, path] of [['stores', '/admin'], ['live', '/admin/live'], ['settings', '/admin/settings'], ['tickets', '/admin/tickets']] as const) {
       await admin.page.goto(appUrl(path))
       await admin.page.getByRole('heading', { level: 1 }).first().waitFor()
       await admin.page.waitForTimeout(400)

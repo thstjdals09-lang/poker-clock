@@ -1,7 +1,7 @@
 // 공통 화면 부품. 운영 화면과 손님 화면이 함께 쓴다.
 import {
   createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
-  type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
+  type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 import { messageOf } from '../lib/api'
 import { CatSticker, Star } from './Brand'
@@ -66,7 +66,7 @@ const CONTROL =
   'w-full rounded-xl bg-ink-900 border-2 border-[color:var(--line-soft)] px-3 text-sm text-ink-100 placeholder:text-ink-400 transition-shadow ' +
   'focus:border-[color:var(--line)] focus:shadow-[3px_3px_0_0_var(--gold-400)] focus:outline-none focus-visible:outline-none disabled:opacity-50'
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input className={cx(CONTROL, 'h-10', className)} {...rest} />
 }
 

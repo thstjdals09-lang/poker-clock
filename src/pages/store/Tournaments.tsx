@@ -96,7 +96,7 @@ export default function Tournaments() {
   const remove = (t: TournamentRow) => run(async () => {
     const sure = await feedback.confirm({
       title: `“${t.name}” 을(를) 삭제할까요?`,
-      body: '이 게임의 클락과 운영 기록이 모두 지워지며 되돌릴 수 없습니다. 기록을 남기려면 삭제 대신 보관해 주세요.',
+      body: '이 게임의 클락과 운영 기록이 모두 지워지며 되돌릴 수 없습니다. 기록을 남기려면 삭제 대신 보관해 주세요. 티켓 참가나 상금 기록이 있는 게임은 지울 수 없습니다.',
       confirmLabel: '삭제',
       danger: true,
     })

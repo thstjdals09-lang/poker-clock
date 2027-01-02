@@ -175,8 +175,8 @@ describe('직원이 할 수 없는 것', () => {
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and p.prokind = 'f' and position('app.require_member()' in pg_get_functiondef(p.oid)) > 0
        order by 1`)
-    // 좌석 배치(…1400_seats.sql)의 함수는 tests/db/seats.test.ts 가 따로 본다
-    expect(rows.filter((r) => !r.proname.startsWith('seat_'))).toEqual(
+    // 좌석 배치(…1400_seats.sql)의 함수는 tests/db/seats.test.ts 가, 티켓(…1500_tickets.sql)의 함수는 tests/db/tickets.test.ts 가 따로 본다
+    expect(rows.filter((r) => !r.proname.startsWith('seat_') && !r.proname.startsWith('ticket_'))).toEqual(
       ['clock_command', 'group_command', 'repeat_materialize', 'store_clock', 'store_clocks', 'store_pulse', 'tournament_count']
         .map((proname) => ({ proname, member: true, operator: false })))
   })

@@ -217,7 +217,7 @@ export default function StoreDetail() {
   const removeStore = () => run(async () => {
     const sure = await feedback.confirm({
       title: '매장을 완전히 삭제할까요?',
-      body: <>이 매장의 <strong className="text-red-300">계정·토너먼트·스트럭쳐·디자인·영상·운영 기록이 모두 지워지며 되돌릴 수 없습니다.</strong> 잠시 쉬는 것이라면 삭제 대신 “매장 사용”을 꺼 주세요.</>,
+      body: <>이 매장의 <strong className="text-red-300">계정·토너먼트·스트럭쳐·디자인·영상·운영 기록과 티켓(재고·회원·유통 기록)이 모두 지워지며 되돌릴 수 없습니다.</strong> 잠시 쉬는 것이라면 삭제 대신 “매장 사용”을 꺼 주세요.</>,
       confirmLabel: '매장 삭제',
       danger: true,
       typeToConfirm: store.slug,

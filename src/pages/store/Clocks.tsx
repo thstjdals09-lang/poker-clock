@@ -54,6 +54,7 @@ export default function Clocks() {
                   </div>
                   <div className="flex flex-none items-center gap-3">
                     <Link to={`/store/seats/${first.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white" data-testid="seat-link">좌석 배치</Link>
+                    <Link to={`/store/tickets/${first.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white" data-testid="ticket-link">참가 등록{(first.ticket_cost ?? 0) > 0 && ` (티켓 ${first.ticket_cost}장)`}</Link>
                     {operator && <Link to={`/store/tournaments/${first.tournament_id}`} className="text-xs text-ink-300 underline underline-offset-2 hover:text-white">토너먼트 설정</Link>}
                   </div>
                 </div>

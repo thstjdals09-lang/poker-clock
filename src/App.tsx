@@ -71,12 +71,14 @@ const router = createHashRouter([
             path: 'store',
             ...page(() => import('./pages/store/StoreLayout')),
             children: [
-              // 직원도 쓰는 화면: 진행 조작과 내 계정
+              // 직원도 쓰는 화면: 진행 조작·좌석·참가 등록과 내 계정
               { index: true, ...page(() => import('./pages/store/Dashboard')) },
               { path: 'clocks', ...page(() => import('./pages/store/Clocks')) },
               { path: 'clocks/:clockId', ...page(() => import('./pages/store/ClockControl')) },
               { path: 'multi', ...page(() => import('./pages/store/StoreMulti')) },
               { path: 'seats/:tournamentId', ...page(() => import('./pages/store/Seats')) },
+              { path: 'tickets', ...page(() => import('./pages/store/Tickets')) },
+              { path: 'tickets/:tournamentId', ...page(() => import('./pages/store/TicketDesk')) },
               { path: 'settings', ...page(() => import('./pages/store/Settings')) },
               // 운영자만 쓰는 화면
               {
@@ -103,6 +105,7 @@ const router = createHashRouter([
               { index: true, ...page(() => import('./pages/admin/Stores')) },
               { path: 'stores/:storeId', ...page(() => import('./pages/admin/StoreDetail')) },
               { path: 'live', ...page(() => import('./pages/admin/Live')) },
+              { path: 'tickets', ...page(() => import('./pages/admin/Tickets')) },
               { path: 'videos', ...page(() => import('./pages/admin/Videos')) },
               { path: 'inbox', ...page(() => import('./pages/admin/Inbox')) },
               { path: 'usage', ...page(() => import('./pages/admin/Usage')) },

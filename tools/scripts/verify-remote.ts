@@ -66,6 +66,7 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
     const tables = [
       'stores', 'users', 'tournaments', 'tournament_clocks', 'clock_events', 'structures', 'designs', 'videos', 'break_videos', 'promos',
       'store_applications', 'promo_reports', 'usage_daily', 'client_errors', 'rate_hits', 'seat_players', 'seat_settings',
+      'ticket_stock', 'ticket_members', 'ticket_entries', 'ticket_sends', 'ticket_ledger',
     ]
     for (const table of tables) {
       const res = await guest.from(table).select('*').limit(1)
@@ -74,7 +75,7 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
     add('테이블 직접 읽기 차단', open.length === 0, open.length ? `손님이 읽을 수 있는 테이블: ${open.join(', ')}` : `${tables.length}개 테이블 모두 거절`)
 
     const openFns: string[] = []
-    for (const [fn, args] of [
+    const fns = [
       ['clock_command', { p_clock_id: NOBODY, p_cmd: 'finish' }],
       ['store_clocks', {}],
       ['my_context', {}],
@@ -89,11 +90,18 @@ export async function verifyDeployment(url: string, anonKey: string): Promise<Ch
       ['staff_set_active', { p_user_id: NOBODY, p_active: true }],
       ['seat_chart', { p_tournament_id: NOBODY }],
       ['seat_add', { p_tournament_id: NOBODY, p_names: ['verify'] }],
-    ] as const) {
+      ['ticket_desk', { p_tournament_id: NOBODY }],
+      ['ticket_enter', { p_tournament_id: NOBODY, p_member_id: null, p_source: 'stock' }],
+      ['ticket_send', { p_member_id: NOBODY, p_count: 1 }],
+      ['admin_tickets', {}],
+      ['admin_ticket_issue', { p_store_id: NOBODY, p_count: 1 }],
+      ['admin_ticket_ledger', {}],
+    ] as const
+    for (const [fn, args] of fns) {
       const res = await guest.rpc(fn, args)
       if (!res.error) openFns.push(fn)
     }
-    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : '운영·관리 함수 14개 모두 거절')
+    add('운영 함수 차단', openFns.length === 0, openFns.length ? `손님이 실행할 수 있는 함수: ${openFns.join(', ')}` : `운영·관리 함수 ${fns.length}개 모두 거절`)
 
     // 3. 실시간 채널
     const lobbyStatus = await subscribe(guest, 'lobby')

@@ -109,6 +109,8 @@ export interface ClockData extends ClockState, ClockStateRow {
   is_public: boolean
   /** 손님에게 좌석표를 공개했는지 (켜져 있으면 손님 화면에 좌석표 링크가 나온다) */
   seat_public?: boolean
+  /** 참가 한 번에 쓰는 티켓 수. 0 이면 티켓을 쓰지 않는 게임 */
+  ticket_cost?: number
   sort_order: number
   created_ms: number
   store: StoreBrief

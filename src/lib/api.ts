@@ -50,6 +50,7 @@ export function messageOf(err: unknown): string {
   if (code === '42501' || /permission denied|row-level security|super admin required|login required/i.test(message)) {
     return '이 작업을 할 권한이 없습니다.'
   }
+  if (/tournament has tickets/i.test(message)) return '티켓 참가나 상금 기록이 있는 게임은 지울 수 없습니다. 보관함에 두어 주세요.'
   if (code === '23505') return '이미 같은 이름(값)이 있습니다.'
   if (code === '23503') return '다른 곳에서 쓰고 있어 처리할 수 없습니다.'
   if (code === '23514' || code === '23502') return '입력한 값이 허용 범위를 벗어났습니다.'

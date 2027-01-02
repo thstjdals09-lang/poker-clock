@@ -437,6 +437,7 @@ export default function ClockControl() {
           {clock.label && <span className="ml-2 text-gold-300">{clock.label}</span>}
         </h1>
         <Link to={`/store/seats/${clock.tournament_id}`} data-testid="control-seats"><Button size="sm">좌석 배치</Button></Link>
+        <Link to={`/store/tickets/${clock.tournament_id}`} data-testid="control-tickets"><Button size="sm">참가 등록</Button></Link>
         <Header clock={clock} />
       </div>
 

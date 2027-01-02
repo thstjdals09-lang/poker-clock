@@ -79,7 +79,7 @@ describe('직원 계정', () => {
     await signIn(page, 'store', staffLogin, password)
     await page.getByTestId('store-name').waitFor()
     expect(await page.getByTestId('store-user').textContent()).toBe('박플로어 · 직원')
-    expect(await menu(page)).toEqual(['대시보드', '클락 실행', '멀티 클락', '내 계정'])
+    expect(await menu(page)).toEqual(['대시보드', '클락 실행', '멀티 클락', '티켓·참가 등록', '내 계정'])
     await page.getByRole('heading', { name: '대시보드' }).waitFor()
     await page.getByText('STAFF NIGHT').first().waitFor()
     expect(await page.getByRole('button', { name: '새 토너먼트' }).count()).toBe(0)

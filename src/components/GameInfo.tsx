@@ -21,7 +21,8 @@ export function GameInfo({ clock, onClose }: { clock: ClockData; onClose(): void
   if (clock.starting_chips !== null) stats.push({ id: 'chips', label: '시작 칩', value: formatChips(clock.starting_chips) })
   if (prize.avgStack !== null) stats.push({ id: 'avg', label: '평균 스택', value: formatChips(prize.avgStack) })
   if (prize.totalChips !== null) stats.push({ id: 'total', label: '전체 칩', value: formatChips(prize.totalChips) })
-  if ((clock.ticket_cost ?? 0) > 0) stats.push({ id: 'ticket', label: '참가 티켓', value: `${clock.ticket_cost}장` })
+  // 대회사 티켓인데 이름이 오지 않았으면 지금은 그 티켓을 쓸 수 없는 게임이다: 칸을 내지 않는다
+  if ((clock.ticket_cost ?? 0) > 0 && !(clock.ticket_org_id && !clock.ticket_org)) stats.push({ id: 'ticket', label: '참가 티켓', value: `${clock.ticket_org ? `${clock.ticket_org} ` : ''}${clock.ticket_cost}장` })
   if (clock.buy_in !== null && clock.buy_in > 0) stats.push({ id: 'buyin', label: '바이인', value: formatPrize(clock.buy_in, prize.unit) })
   if (clock.guarantee !== null && clock.guarantee > 0) stats.push({ id: 'gtd', label: '개런티', value: formatPrize(clock.guarantee, prize.unit) })
   if (prize.pool !== null && prize.collected !== null) stats.push({ id: 'pool', label: '프라이즈 풀', value: formatPrize(prize.pool, prize.unit) })

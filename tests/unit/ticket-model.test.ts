@@ -1,12 +1,12 @@
 // 티켓: 화면용 계산과 안내 문구.
 import { describe, expect, it } from 'vitest'
-import { activeEntries, cleanName, entryCount, ledgerLabel, ledgerWatch, nameKey, sendRoom, signed, ticketError, type TicketDesk, type TicketEntry } from '../../src/data/ticket-model.ts'
+import { activeEntries, cleanCode, cleanName, entryCount, kindLabel, kindScope, ledgerLabel, ledgerWatch, nameKey, sendRoom, signed, ticketError, type TicketDesk, type TicketEntry } from '../../src/data/ticket-model.ts'
 
 const entry = (over: Partial<TicketEntry>): TicketEntry => ({
   id: 'e', member_id: null, name: null, memo: '', balance: null, source: 'stock', cost: 1, at_ms: 0, by: '', canceled: false, canceled_by: '', ...over,
 })
 const desk = (list: TicketEntry[], over: Partial<TicketDesk> = {}): TicketDesk => ({
-  tournament_id: 't', name: '게임', ticket_cost: 1, entries: list.length, archived: false, stock: 10, used: 0, prize_given: 0, list, prizes: [], ...over,
+  tournament_id: 't', name: '게임', ticket_cost: 1, org_id: null, org_name: null, org_ok: true, kinds: [], entries: list.length, archived: false, stock: 10, used: 0, prize_given: 0, list, prizes: [], ...over,
 })
 
 describe('이름', () => {
@@ -71,6 +71,33 @@ describe('거절 안내', () => {
   it('수가 없어도, 모르는 이유여도 글이 나온다', () => {
     for (const error of ['no_stock', 'no_ticket', 'member_spent', 'forbidden', 'archived', 'no_member', 'has_history', 'busts', 'exists', '???', undefined]) {
       expect(ticketError({ error }).length).toBeGreaterThan(5)
+    }
+  })
+})
+
+describe('티켓 종류와 지갑 연결', () => {
+  it('종류의 이름과 쓸 수 있는 곳', () => {
+    expect(kindLabel(null)).toBe('매장 티켓')
+    expect(kindLabel('와이 대회사')).toBe('와이 대회사 티켓')
+    expect(kindScope(null)).toContain('이 매장의 게임')
+    expect(kindScope('와이 대회사')).toContain('와이 대회사 티켓을 받는 협력 매장')
+  })
+
+  it('연결 코드는 숫자 6자리만 남긴다', () => {
+    expect(cleanCode(' 123 456 ')).toBe('123456')
+    expect(cleanCode('12-34-56-78')).toBe('123456')
+    expect(cleanCode('abc')).toBe('')
+  })
+
+  it('지갑 연결·해제는 관리자가 눈여겨볼 기록이다', () => {
+    expect(ledgerWatch('wallet_link')).toBe(true)
+    expect(ledgerWatch('wallet_unlink')).toBe(true)
+    expect(ledgerLabel('wallet_link')).toBe('지갑 연결')
+  })
+
+  it('새 거절 이유마다 안내 문구가 있다', () => {
+    for (const error of ['org_off', 'has_entries', 'org_exists', 'bad_code', 'code_locked', 'wallet_linked', 'wallet_dup']) {
+      expect(ticketError({ error }), error).not.toBe(ticketError({ error: 'unknown' }))
     }
   })
 })

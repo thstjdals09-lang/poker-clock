@@ -1,4 +1,5 @@
 // 손님 화면의 틀. 로그인 없이 보는 화면이며 운영 기능은 하나도 들어 있지 않다.
+// "지갑"만 손님 계정(닉네임·비밀번호)으로 들어간다: 매장·관리자 로그인과는 따로이고, 자기 티켓을 보기만 한다.
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { BRAND_NAME, BrandLogo, CatSticker, CheckerStrip, ThemeToggle, Wordmark } from '../../components/Brand'
@@ -38,6 +39,7 @@ export default function GuestLayout() {
               {/* 좁은 화면에서는 로고가 첫 화면으로 가는 버튼을 겸한다 */}
               <NavLink to="/" end className={(s) => cx(link(s), 'hidden sm:block')}>전체 매장</NavLink>
               <NavLink to="/schedule" className={link}>일정</NavLink>
+              <NavLink to="/wallet" className={link} data-testid="nav-wallet">지갑</NavLink>
             </nav>
             <ThemeToggle />
           </div>

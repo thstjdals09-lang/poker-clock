@@ -387,10 +387,12 @@ describe('장부와 현황', () => {
        order by 1`)
     expect(Object.fromEntries(rows.map((r) => [r.proname, r.guard]))).toEqual({
       admin_ticket_issue: 'admin', admin_ticket_ledger: 'admin', admin_ticket_members: 'admin',
-      admin_ticket_revoke: 'admin', admin_tickets: 'admin',
+      admin_ticket_revoke: 'admin', admin_tickets: 'admin', admin_ticket_org_partner: 'admin', admin_ticket_org_save: 'admin',
       ticket_desk: 'member', ticket_enter: 'member', ticket_entry_cancel: 'member', ticket_entry_link: 'member',
       ticket_member_add: 'member', ticket_member_search: 'member', ticket_send_list: 'member',
       ticket_member_remove: 'operator', ticket_member_update: 'operator', ticket_send: 'operator', ticket_send_cancel: 'operator', ticket_setup: 'operator',
+      // 지갑 잇기는 직원도, 끊기는 운영자만
+      ticket_wallet_link: 'member', ticket_wallet_unlink: 'operator',
     })
   })
 

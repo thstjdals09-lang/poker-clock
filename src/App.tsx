@@ -1,5 +1,5 @@
 // 주소와 화면 연결.
-//   손님:   /  ·  /schedule  ·  /s/{매장}  ·  /c/{클락}  ·  /seats/{게임}  ·  /apply  ·  /terms
+//   손님:   /  ·  /schedule  ·  /s/{매장}  ·  /c/{클락}  ·  /seats/{게임}  ·  /wallet  ·  /apply  ·  /terms
 //   매장:   /store/login  ·  /store/...
 //   관리자: /admin/login  ·  /admin/...
 // 손님 화면과 운영 화면은 코드 묶음도 나뉜다. 손님이 받는 파일에는 운영 화면 코드가 들어 있지 않다.
@@ -15,6 +15,7 @@ import Apply from './pages/guest/Apply'
 import Schedule from './pages/guest/Schedule'
 import SeatsPage from './pages/guest/SeatsPage'
 import Terms from './pages/guest/Terms'
+import WalletPage from './pages/guest/WalletPage'
 import StorePage from './pages/guest/StorePage'
 
 function Problem({ title, detail }: { title: string; detail: string }) {
@@ -55,6 +56,7 @@ const router = createHashRouter([
           { path: 'schedule', element: <Schedule /> },
           { path: 's/:slug', element: <StorePage /> },
           { path: 'seats/:tournamentId', element: <SeatsPage /> },
+          { path: 'wallet', element: <WalletPage /> },
           { path: 'apply', element: <Apply /> },
           { path: 'terms', element: <Terms /> },
           // 예전 손님용 멀티뷰 주소. 지금은 매장 운영 화면(/store/multi)에만 있다.

@@ -2,10 +2,21 @@
 
 export interface TicketMember {
   id: string
+  /** 회원 번호. 대회사 명단은 여러 매장이 함께 쓰므로 비슷한 이름을 번호로 가려낸다 */
+  no: number
   name: string
   memo: string
   /** 이 회원이 가진 티켓 */
   balance: number
+  /** 이 회원 줄에 이어진 손님 지갑의 닉네임. 없으면 null */
+  wallet: string | null
+}
+
+/** 이 매장이 쓸 수 있는 대회사 티켓 하나와 그 재고 */
+export interface TicketKind {
+  org_id: string
+  name: string
+  stock: number
 }
 
 export interface TicketEntry {
@@ -32,6 +43,9 @@ export interface TicketSend {
   count: number
   /** 왜 보냈는지 */
   memo: string
+  /** 대회사 티켓이면 그 대회사. 매장 티켓이면 null */
+  org_id: string | null
+  org_name: string | null
   at_ms: number
   by: string
   canceled: boolean
@@ -44,9 +58,16 @@ export interface TicketDesk {
   name: string
   /** 참가 한 번에 쓰는 티켓 수. 0 이면 티켓을 쓰지 않는 게임 */
   ticket_cost: number
+  /** 이 게임이 받는 티켓 종류. null 이면 매장 티켓 */
+  org_id: string | null
+  org_name: string | null
+  /** 그 대회사 티켓을 지금 쓸 수 있는가 (협력이 끊겼거나 대회사가 꺼지면 false). 매장 티켓이면 늘 true */
+  org_ok: boolean
+  /** 이 매장이 쓸 수 있는 대회사 티켓 */
+  kinds: TicketKind[]
   entries: number
   archived: boolean
-  /** 매장 재고 */
+  /** 이 게임이 받는 종류의 매장 재고 */
   stock: number
   /** 이 게임 참가에 쓰인 티켓 (취소한 참가 제외) */
   used: number
@@ -57,9 +78,17 @@ export interface TicketDesk {
 }
 
 export interface TicketMemberList {
+  /** 보고 있는 명단: null 이면 이 매장의 회원, 있으면 그 대회사의 회원 (협력 매장이 함께 쓴다) */
+  org_id: string | null
+  org_name: string | null
+  kinds: TicketKind[]
+  /** 이 종류의 매장 재고 */
   stock: number
   total: number
-  held: number
+  /** 보려던 대회사 티켓을 더는 쓸 수 없어(협력 해제·대회사 끔) 매장 명단을 대신 받았다 */
+  lost?: boolean
+  /** 회원이 가진 티켓의 합. 대회사 명단에서는 다른 매장 몫이 섞이므로 주지 않는다 */
+  held: number | null
   members: TicketMember[]
 }
 
@@ -67,6 +96,7 @@ export type LedgerKind =
   | 'issue' | 'revoke'
   | 'entry_stock' | 'entry_member' | 'cancel_stock' | 'cancel_member'
   | 'prize' | 'prize_cancel' | 'send' | 'send_cancel' | 'link' | 'rename'
+  | 'wallet_link' | 'wallet_unlink'
 
 export interface LedgerRow {
   id: number
@@ -74,6 +104,9 @@ export interface LedgerRow {
   kind: LedgerKind
   store_id: string
   store_name: string
+  /** 대회사 티켓이면 그 대회사 */
+  org_id: string | null
+  org_name: string | null
   member_id: string | null
   member_name: string
   tournament_name: string
@@ -112,8 +145,50 @@ export interface TicketStoreSummary {
   ok: boolean
 }
 
+/** 대회사 티켓: 한 매장의 몫. given 과 used_member 를 견주면 어느 매장이 내보낸 티켓이 어디서 쓰였는지 보인다 */
+export interface TicketOrgStore {
+  id: string
+  name: string
+  is_active: boolean
+  /** 지금 협력 매장인가 (아니면 기록만 남은 매장) */
+  partner: boolean
+  stock: number
+  issued: number
+  revoked: number
+  /** 이 매장이 회원에게 보낸 티켓 (상금 포함, 취소분 제외) */
+  given: number
+  /** 카운터 참가로 이 매장 재고에서 쓰인 티켓 */
+  used_stock: number
+  /** 회원이 가진 티켓으로 이 매장의 게임에 참가한 것. 다른 매장이 보낸 티켓일 수 있다 */
+  used_member: number
+  /** 발부 − 회수 = 재고 + 보냄 + 카운터 참가 가 맞는가 */
+  ok: boolean
+}
+
+export interface TicketOrgSummary {
+  id: string
+  name: string
+  is_active: boolean
+  members: number
+  held: number
+  stock: number
+  issued: number
+  revoked: number
+  given: number
+  used_stock: number
+  used_member: number
+  ok: boolean
+  stores: TicketOrgStore[]
+}
+
+export interface AdminTickets {
+  stores: TicketStoreSummary[]
+  orgs: TicketOrgSummary[]
+}
+
 export interface AdminTicketMember {
   id: string
+  no: number
   name: string
   memo: string
   balance: number
@@ -129,6 +204,7 @@ export interface AdminTicketMember {
 export const TICKET_COST_MAX = 100
 export const TICKET_NAME_MAX = 20
 export const TICKET_MEMO_MAX = 40
+export const TICKET_ORG_NAME_MAX = 30
 /** 한 번에 보낼 수 있는 티켓 */
 export const TICKET_SEND_MAX = 1000
 
@@ -145,13 +221,26 @@ export const LEDGER_KINDS: { kind: LedgerKind; label: string }[] = [
   { kind: 'send_cancel', label: '보내기 취소' },
   { kind: 'link', label: '회원 잇기' },
   { kind: 'rename', label: '이름·메모 변경' },
+  { kind: 'wallet_link', label: '지갑 연결' },
+  { kind: 'wallet_unlink', label: '지갑 연결 끊기' },
 ]
 
 export const ledgerLabel = (kind: string): string => LEDGER_KINDS.find((k) => k.kind === kind)?.label ?? kind
 
-/** 관리자가 눈여겨볼 줄: 회원에게 티켓이 들어가는 일과 그 취소, 그리고 누가 받을 수 있는지를 바꾸는 일(회원 잇기·이름 변경) */
+/** 관리자가 눈여겨볼 줄: 회원에게 티켓이 들어가는 일과 그 취소, 그리고 누가 받을 수 있는지를 바꾸는 일(회원 잇기·이름 변경·지갑 연결) */
 export const ledgerWatch = (kind: string): boolean =>
   kind === 'prize' || kind === 'send' || kind === 'cancel_member' || kind === 'prize_cancel' || kind === 'send_cancel' || kind === 'rename' || kind === 'link'
+  || kind === 'wallet_link' || kind === 'wallet_unlink'
+
+/** 티켓 종류의 이름: 대회사 티켓이면 대회사 이름, 아니면 "매장 티켓" */
+export const kindLabel = (orgName: string | null | undefined): string => (orgName ? `${orgName} 티켓` : '매장 티켓')
+
+/** 이 티켓을 어디서 쓸 수 있는지 한 줄로 (보내기·상금 창의 안내) */
+export const kindScope = (orgName: string | null | undefined): string =>
+  orgName ? `${orgName} 티켓을 받는 협력 매장의 게임 참가에만` : '이 매장의 게임 참가에만'
+
+/** 6자리 연결 코드: 숫자만 남긴다 (손님이 "123 456" 처럼 불러 줘도 된다) */
+export const cleanCode = (text: string): string => text.replace(/\D/g, '').slice(0, 6)
 
 export const ROLE_LABEL: Record<string, string> = { admin: '관리자', operator: '운영자', staff: '직원' }
 
@@ -203,6 +292,13 @@ export function ticketError(res: Refusal): string {
     case 'already_linked': return '이미 회원이 이어진 참가입니다.'
     case 'forbidden': return '직원 계정으로는 할 수 없습니다. 운영자에게 요청해 주세요.'
     case 'invalid_args': return '입력한 값이 올바르지 않습니다.'
+    case 'org_off': return '지금은 쓸 수 없는 대회사 티켓입니다 (협력 매장이 아니거나 대회사가 꺼져 있습니다).'
+    case 'has_entries': return '참가자가 있는 게임은 티켓 종류를 바꿀 수 없습니다. 참가를 모두 취소한 뒤에 바꿔 주세요.'
+    case 'org_exists': return '같은 이름의 대회사가 이미 있습니다.'
+    case 'bad_code': return '연결 코드가 맞지 않거나 시간이 지났습니다. 손님 화면의 코드를 다시 확인해 주세요 (10분 동안만 쓸 수 있습니다).'
+    case 'code_locked': return '틀린 코드를 너무 많이 넣어 오늘은 지갑을 연결할 수 없습니다. 내일 다시 해 주세요.'
+    case 'wallet_linked': return '이미 지갑이 이어진 회원입니다. 바꾸려면 운영자가 먼저 연결을 끊어 주세요.'
+    case 'wallet_dup': return '이 손님의 지갑은 이 명단의 다른 회원에게 이미 이어져 있습니다. 같은 사람이면 그 회원을 쓰고, 잘못 이었으면 운영자가 그쪽 연결을 끊어 주세요.'
     default: return '처리하지 못했습니다.'
   }
 }

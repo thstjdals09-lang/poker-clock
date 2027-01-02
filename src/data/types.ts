@@ -113,6 +113,9 @@ export interface ClockData extends ClockState, ClockStateRow {
   seat_public?: boolean
   /** 참가 한 번에 쓰는 티켓 수. 0 이면 티켓을 쓰지 않는 게임 */
   ticket_cost?: number
+  /** 대회사 티켓을 받는 게임이면 그 대회사의 이름 (매장 티켓이면 없다) */
+  ticket_org?: string | null
+  ticket_org_id?: string | null
   sort_order: number
   created_ms: number
   store: StoreBrief

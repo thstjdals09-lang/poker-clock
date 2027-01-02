@@ -59,12 +59,12 @@ afterAll(async () => {
 })
 
 describe('일정표', () => {
-  test('메뉴에서 일정으로 들어간다 (넓은 화면은 전체 매장·일정, 좁은 화면은 일정)', async () => {
+  test('메뉴에서 일정으로 들어간다 (넓은 화면은 전체 매장·일정·지갑, 좁은 화면은 일정·지갑)', async () => {
     const page = guest.page
     await page.goto(appUrl('/'))
     await page.getByTestId('lobby-summary').waitFor()
     const nav = page.getByRole('navigation', { name: '메뉴' })
-    expect(await nav.getByRole('link').allInnerTexts()).toEqual(['전체 매장', '일정'])
+    expect(await nav.getByRole('link').allInnerTexts()).toEqual(['전체 매장', '일정', '지갑'])
     await nav.getByRole('link', { name: '일정' }).click()
     await page.getByTestId('schedule-summary').waitFor()
     expect(new URL(page.url()).hash).toBe('#/schedule')
@@ -72,7 +72,7 @@ describe('일정표', () => {
     await phone.page.goto(appUrl('/'))
     await phone.page.getByTestId('lobby-summary').waitFor()
     const links = phone.page.getByRole('navigation', { name: '메뉴' }).getByRole('link')
-    expect(await links.evaluateAll((as: any[]) => as.filter((a) => a.getClientRects().length > 0).map((a) => a.textContent))).toEqual(['일정'])
+    expect(await links.evaluateAll((as: any[]) => as.filter((a) => a.getClientRects().length > 0).map((a) => a.textContent))).toEqual(['일정', '지갑'])
     expect(await overflowX(phone.page)).toBeLessThanOrEqual(0)
   })
 

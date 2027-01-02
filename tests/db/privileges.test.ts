@@ -5,19 +5,20 @@ import { closeDb, guest, sql } from './helpers.ts'
 afterAll(closeDb)
 
 const PUBLIC_FUNCTIONS = [
-  'apply_store', 'public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_seats', 'public_store',
+  'apply_store', 'guest_delete', 'guest_link_code', 'guest_login', 'guest_logout', 'guest_password', 'guest_signup', 'guest_unlink', 'guest_wallet',
+  'public_clock_states', 'public_clocks', 'public_config', 'public_lobby', 'public_pulse', 'public_seats', 'public_store',
   'report_error', 'report_promo', 'server_now', 'track_view',
 ]
 const AUTHENTICATED_FUNCTIONS = [
   'add_clock', 'admin_applications', 'admin_clear_applications', 'admin_clear_errors', 'admin_clocks', 'admin_close_reports', 'admin_create_store', 'admin_errors', 'admin_reports',
   'admin_retire_admin', 'admin_set_application', 'admin_set_promo_blocked', 'admin_set_setting', 'admin_set_user_active', 'admin_sort_break_videos', 'admin_stores',
-  'admin_ticket_issue', 'admin_ticket_ledger', 'admin_ticket_members', 'admin_ticket_revoke', 'admin_tickets',
+  'admin_ticket_issue', 'admin_ticket_ledger', 'admin_ticket_members', 'admin_ticket_org_partner', 'admin_ticket_org_save', 'admin_ticket_revoke', 'admin_tickets',
   'admin_update_store', 'admin_usage', 'clock_command', 'create_tournament', 'duplicate_structure', 'duplicate_tournament',
   'group_command', 'import_structure', 'my_context', 'my_storage_usage', 'my_usage', 'repeat_materialize', 'rotate_display_key', 'save_structure',
   'seat_add', 'seat_balance', 'seat_chart', 'seat_clear', 'seat_draw', 'seat_player', 'seat_set_public', 'seat_setup', 'seat_table',
   'shared_structures', 'staff_set_active', 'store_clock', 'store_clocks', 'store_pulse',
   'ticket_desk', 'ticket_enter', 'ticket_entry_cancel', 'ticket_entry_link', 'ticket_member_add', 'ticket_member_remove', 'ticket_member_search', 'ticket_member_update',
-  'ticket_send', 'ticket_send_cancel', 'ticket_send_list', 'ticket_setup', 'tournament_count', 'update_my_profile',
+  'ticket_send', 'ticket_send_cancel', 'ticket_send_list', 'ticket_setup', 'ticket_wallet_link', 'ticket_wallet_unlink', 'tournament_count', 'update_my_profile',
 ]
 
 describe('테이블 권한', () => {
@@ -60,7 +61,9 @@ describe('테이블 권한', () => {
       // 좌석 배치도 테이블을 열지 않는다 (읽기·쓰기 모두 함수로만)
       seat_players: '', seat_settings: '',
       // 티켓도 테이블을 열지 않는다. 장부(ticket_ledger)는 최고 관리자만 함수로 읽는다
-      ticket_entries: '', ticket_ledger: '', ticket_members: '', ticket_sends: '', ticket_stock: '',
+      ticket_entries: '', ticket_ledger: '', ticket_members: '', ticket_sends: '', ticket_stock: '', ticket_orgs: '', ticket_org_stores: '',
+      // 손님 계정과 로그인 토큰도 열지 않는다 (guest_* 함수로만 드나든다)
+      guest_accounts: '', guest_sessions: '', guest_login_fails: '',
       break_videos: 'select,insert,update,delete',
       clock_events: 'select',
       clock_groups: 'select,insert,update,delete',

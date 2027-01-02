@@ -1,13 +1,14 @@
 // 참가 등록: 닉네임으로 회원을 찾아 "참가"를 누르면 티켓이 쓰이고 엔트리가 1 오른다. 끝나면 입상자에게 상금 티켓을 보낸다.
 // 상금은 "회원에게 티켓 보내기"와 같은 기능이다 (이 게임을 붙여 보낸다).
 // 운영자와 직원이 함께 쓴다. 상금 보내기·취소와 참가 티켓 수 정하기는 운영자만 한다 (서버가 요청마다 확인한다).
+// 게임 하나는 티켓 한 종류만 받는다: 매장 티켓이거나, 이 매장이 협력 매장인 대회사의 티켓. 대회사 티켓 게임은 그 대회사의 회원 명단에서 찾는다.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useIsOperator, useMyStore } from '../../auth/AuthProvider'
-import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Loading, Modal, PageHeader, cx, useAction, useFeedback } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Loading, Modal, PageHeader, Select, cx, useAction, useFeedback } from '../../components/ui'
 import { useQuery } from '../../data/hooks'
 import {
-  TICKET_COST_MAX, TICKET_NAME_MAX, activeEntries, cleanName, entryCount, nameKey, sendRoom, signed,
+  TICKET_COST_MAX, TICKET_NAME_MAX, activeEntries, cleanName, entryCount, kindLabel, kindScope, nameKey, sendRoom, signed,
   type TicketDesk as Desk, type TicketEntry, type TicketMember,
 } from '../../data/ticket-model'
 import {
@@ -29,8 +30,10 @@ function useSettled(value: string, ms = 220): string {
 }
 
 /** 회원 찾기: 이름이나 메모의 일부로. 목록에서 고르거나, 없는 이름이면 바로 새 회원으로 만든다. */
-function MemberFinder({ storeId, text, onText, inputRef, children, empty }: {
+function MemberFinder({ storeId, orgId, text, onText, inputRef, children, empty }: {
   storeId: string
+  /** 찾을 명단: null 이면 이 매장의 회원, 있으면 그 대회사의 회원 */
+  orgId: string | null
   text: string
   onText(value: string): void
   inputRef?: React.RefObject<HTMLInputElement | null>
@@ -40,7 +43,7 @@ function MemberFinder({ storeId, text, onText, inputRef, children, empty }: {
   empty?(name: string, similar: boolean): React.ReactNode
 }) {
   const query = useSettled(cleanName(text))
-  const q = useQuery(`ticket-find:${query}`, () => searchTicketMembers(query), { client: staff(), topic: `ops:${storeId}`, tables: ['tickets'] })
+  const q = useQuery(`ticket-find:${orgId ?? ''}:${query}`, () => searchTicketMembers(query, orgId), { client: staff(), topic: `ops:${storeId}`, tables: ['tickets'] })
   const members = q.data?.members ?? []
   const typed = cleanName(text)
   const settled = typed === query && !q.loading
@@ -56,8 +59,8 @@ function MemberFinder({ storeId, text, onText, inputRef, children, empty }: {
       <ul className="mt-2 divide-y divide-ink-700/70" data-testid="ticket-found">
         {members.slice(0, typed ? 12 : 6).map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2" data-testid="ticket-member" data-name={m.name}>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-white">{m.name}</span>
+            <span className="min-w-36 flex-1">
+              <span className="block truncate text-sm font-bold text-white">{m.name}{orgId && <span className="ml-1.5 font-num text-xs font-semibold text-ink-400">#{m.no}</span>}</span>
               <span className="block truncate text-xs text-ink-300">
                 보유 <b className="font-num text-ink-100" data-testid="ticket-member-balance">{m.balance}</b>장{m.memo && ` · ${m.memo}`}
               </span>
@@ -72,17 +75,24 @@ function MemberFinder({ storeId, text, onText, inputRef, children, empty }: {
   )
 }
 
-/** 참가 티켓 수 정하기 (운영자) */
+/** 참가 티켓 수와 종류 정하기 (운영자). 종류는 이 매장이 협력 매장인 대회사가 있을 때만 고른다 */
 function CostSetup({ desk, onDone }: { desk: Desk; onDone(): void }) {
   const feedback = useFeedback()
   const [cost, setCost] = useState(String(desk.ticket_cost || 1))
+  const [org, setOrg] = useState(desk.org_id ?? '')
   const [run, busy] = useAction()
   useEffect(() => setCost(String(desk.ticket_cost || 1)), [desk.ticket_cost])
+  useEffect(() => setOrg(desk.org_id ?? ''), [desk.org_id])
   const n = Number(cost)
   const valid = Number.isInteger(n) && n >= 1 && n <= TICKET_COST_MAX
+  const same = n === desk.ticket_cost && org === (desk.org_id ?? '')
+  // 지금 쓸 수 없게 된 대회사 티켓 게임이면 그 이름도 목록에 남긴다 (무엇에서 바꾸는지 보이게)
+  const gone = desk.org_id !== null && !desk.kinds.some((k) => k.org_id === desk.org_id)
+  const pickKind = desk.kinds.length > 0 || desk.org_id !== null
+  const locked = activeEntries(desk).length > 0
 
   const save = (value: number) => run(async () => {
-    await ticketSetup(desk.tournament_id, value)
+    await ticketSetup(desk.tournament_id, value, org || null)
     onDone()
   })
 
@@ -99,11 +109,20 @@ function CostSetup({ desk, onDone }: { desk: Desk; onDone(): void }) {
   }
 
   return (
-    <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid && n !== desk.ticket_cost) void save(n) }}>
-      <Field label="참가 한 번에 쓰는 티켓" className="w-44">
+    <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid && !same) void save(n) }}>
+      {pickKind && (
+        <Field label="받는 티켓" className="w-52" hint={locked ? '참가자가 있으면 바꿀 수 없습니다' : undefined}>
+          <Select value={org} disabled={locked} onChange={(e) => setOrg(e.target.value)} name="ticket_kind" data-testid="ticket-kind-select">
+            <option value="">매장 티켓 (이 매장에서만)</option>
+            {gone && desk.org_id && <option value={desk.org_id}>{desk.org_name} 티켓 (지금 쓸 수 없음)</option>}
+            {desk.kinds.map((k) => <option key={k.org_id} value={k.org_id}>{k.name} 티켓 (협력 매장 공용)</option>)}
+          </Select>
+        </Field>
+      )}
+      <Field label="참가 한 번에 쓰는 티켓" className={cx('w-44', pickKind && locked && 'mb-5')}>
         <Input type="number" inputMode="numeric" min={1} max={TICKET_COST_MAX} value={cost} onChange={(e) => setCost(e.target.value)} name="ticket_cost" data-testid="ticket-cost-input" />
       </Field>
-      <Button type="submit" variant="primary" busy={busy} disabled={!valid || n === desk.ticket_cost} className="mb-5" data-testid="ticket-cost-save">
+      <Button type="submit" variant="primary" busy={busy} disabled={!valid || same} className="mb-5" data-testid="ticket-cost-save">
         {desk.ticket_cost === 0 ? '티켓 게임으로 켜기' : '바꾸기'}
       </Button>
       {desk.ticket_cost > 0 && (
@@ -138,7 +157,7 @@ function PrizeDialog({ desk, entry, onClose, onDone }: { desk: Desk; entry: Tick
         </Field>
       </form>
       <p className="mt-3 text-xs leading-relaxed text-ink-400">
-        매장 재고에서 이 회원에게 넘어갑니다. 이 매장의 게임 참가에만 쓸 수 있고, 다른 사람에게 넘기거나 현금·물품으로 바꿀 수 없습니다. 보낸 기록은 최고 관리자가 봅니다.
+        매장 재고에서 이 회원에게 넘어갑니다. {kindScope(desk.org_name)} 쓸 수 있고, 다른 사람에게 넘기거나 현금·물품으로 바꿀 수 없습니다. 보낸 기록은 최고 관리자가 봅니다.
         {room === 0 && ' 지금은 보낼 수 없습니다: 매장 재고가 없습니다. 최고 관리자에게 발부를 요청해 주세요.'}
       </p>
     </Modal>
@@ -146,7 +165,7 @@ function PrizeDialog({ desk, entry, onClose, onDone }: { desk: Desk; entry: Tick
 }
 
 /** 비회원으로 넣은 참가에 회원 잇기 */
-function LinkDialog({ storeId, entry, onClose, onDone }: { storeId: string; entry: TicketEntry; onClose(): void; onDone(): void }) {
+function LinkDialog({ storeId, orgId, entry, onClose, onDone }: { storeId: string; orgId: string | null; entry: TicketEntry; onClose(): void; onDone(): void }) {
   const feedback = useFeedback()
   const [text, setText] = useState('')
   const [run, busy] = useAction()
@@ -166,7 +185,7 @@ function LinkDialog({ storeId, entry, onClose, onDone }: { storeId: string; entr
       if (!sure) return
     }
     await run(async () => {
-      const { member } = await ticketMemberAdd(name)
+      const { member } = await ticketMemberAdd(name, '', orgId)
       await ticketEntryLink(entry.id, member.id)
       onDone()
     })
@@ -176,7 +195,7 @@ function LinkDialog({ storeId, entry, onClose, onDone }: { storeId: string; entr
     <Modal title="회원 잇기" onClose={onClose} footer={<Button onClick={onClose}>닫기</Button>}>
       <p className="mb-3 text-sm text-ink-300">{clock(entry.at_ms)} 에 비회원으로 넣은 참가입니다. 회원을 이으면 누가 참가했는지 남고, 이 줄에서 바로 상금을 보낼 수 있습니다.</p>
       <MemberFinder
-        storeId={storeId} text={text} onText={setText}
+        storeId={storeId} orgId={orgId} text={text} onText={setText}
         empty={(name, similar) => <Button size="sm" busy={busy} onClick={() => void addAndLink(name, similar)} data-testid="ticket-link-add">“{name}” 새 회원으로 추가하고 잇기</Button>}
       >
         {(m) => <Button size="sm" variant="primary" disabled={busy} onClick={() => void link(m)} data-testid="ticket-link-pick">이 회원</Button>}
@@ -260,7 +279,7 @@ export default function TicketDesk() {
       if (!sure) return
     }
     await act(async () => {
-      const { member } = await ticketMemberAdd(name)
+      const { member } = await ticketMemberAdd(name, '', desk.org_id)
       await ticketEnter(desk.tournament_id, member.id, 'stock')
       entered()
     })
@@ -292,13 +311,15 @@ export default function TicketDesk() {
       description={<>
         <span className="font-semibold text-ink-100">{desk.name}</span> · 엔트리 <b className="font-num" data-testid="ticket-entries">{desk.entries}</b>
         {desk.entries !== active.length && (desk.ticket_cost > 0 || active.length > 0) && <span data-testid="ticket-entries-note"> (티켓 참가 {active.length} · 클락 화면에서 손으로 바꾼 수 {signed(desk.entries - active.length)})</span>}
-        {' '}· 매장 재고 <b className="font-num" data-testid="ticket-stock">{desk.stock}</b>장
+        {' '}· {desk.org_name ? `${desk.org_name} 재고` : '매장 재고'} <b className="font-num" data-testid="ticket-stock">{desk.stock}</b>장
       </>}
       actions={<><Link to="/store/tickets"><Button>회원·재고</Button></Link><Link to="/store/clocks"><Button>‹ 클락 실행</Button></Link></>}
     />
   )
 
   const off = cost === 0
+  // 대회사 티켓 게임인데 지금은 그 티켓을 쓸 수 없다 (협력이 끊겼거나 대회사가 꺼졌다): 새 참가·상금은 막고 취소만 둔다
+  const blocked = !desk.org_ok
   // 티켓을 끈 게임이어도 이미 등록한 참가·상금이 있으면 목록과 취소는 그대로 쓸 수 있어야 한다
   const hasRecords = desk.list.length > 0 || desk.prizes.length > 0
 
@@ -320,14 +341,23 @@ export default function TicketDesk() {
 
       {!off && <Card className="p-4" data-testid="ticket-register">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-white">참가 등록 <span className="ml-1 text-xs font-semibold text-ink-300">참가 한 번에 티켓 <b className="font-num text-gold-300" data-testid="ticket-cost">{cost}</b>장</span></h2>
-          <Button size="sm" busy={busy} disabled={low || desk.archived} onClick={() => void enter(null, 'stock')} data-testid="ticket-enter-anon">비회원 참가 +1</Button>
+          <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-white">
+            참가 등록
+            <span data-testid="ticket-kind"><Badge tone={desk.org_id ? 'gold' : 'gray'}>{kindLabel(desk.org_name)}</Badge></span>
+            <span className="text-xs font-semibold text-ink-300">참가 한 번에 <b className="font-num text-gold-300" data-testid="ticket-cost">{cost}</b>장</span>
+          </h2>
+          <Button size="sm" busy={busy} disabled={low || desk.archived || blocked} onClick={() => void enter(null, 'stock')} data-testid="ticket-enter-anon">비회원 참가 +1</Button>
         </div>
         {desk.archived ? (
           <p className="text-sm text-amber-300">보관한 게임에는 참가를 받을 수 없습니다.</p>
+        ) : blocked ? (
+          <p className="text-sm text-amber-300" data-testid="ticket-blocked">
+            지금은 {desk.org_name} 티켓을 쓸 수 없습니다 (협력 매장에서 빠졌거나 대회사 티켓이 멈췄습니다). 새 참가와 상금은 받을 수 없고, 이미 등록한 참가의 취소는 할 수 있습니다.
+            {operator && ' 아래 게임 설정에서 매장 티켓으로 바꾸거나 티켓을 끌 수 있습니다.'}
+          </p>
         ) : (
           <MemberFinder
-            storeId={store.id} text={text} onText={setText} inputRef={input}
+            storeId={store.id} orgId={desk.org_id} text={text} onText={setText} inputRef={input}
             empty={(name, similar) => <Button size="sm" variant={similar ? 'secondary' : 'primary'} busy={busy} disabled={low} onClick={() => void addAndEnter(name, similar)} data-testid="ticket-add-enter">“{name}” 새 회원으로 추가하고 참가</Button>}
           >
             {(m) => {
@@ -343,11 +373,13 @@ export default function TicketDesk() {
             }}
           </MemberFinder>
         )}
-        <p className={cx('mt-3 text-xs', low ? 'text-amber-300' : 'text-ink-400')} data-testid="ticket-hint">
+        {!blocked && <p className={cx('mt-3 text-xs', low ? 'text-amber-300' : 'text-ink-400')} data-testid="ticket-hint">
           {low
             ? `매장 재고가 모자랍니다 (재고 ${desk.stock}장, 참가에 ${cost}장). 카운터 참가는 최고 관리자가 티켓을 발부한 뒤에 할 수 있습니다.`
-            : '카운터 참가는 매장 재고에서, 보유 티켓 참가는 그 회원이 받아 둔 티켓에서 쓰입니다.'}
-        </p>
+            : desk.org_name
+              ? `카운터 참가는 이 매장의 ${desk.org_name} 재고에서, 보유 티켓 참가는 그 회원이 받아 둔 ${desk.org_name} 티켓에서 쓰입니다 (다른 협력 매장에서 받은 것도 됩니다).`
+              : '카운터 참가는 매장 재고에서, 보유 티켓 참가는 그 회원이 받아 둔 티켓에서 쓰입니다.'}
+        </p>}
       </Card>}
 
       {(!off || hasRecords) && <Card className="p-4" data-testid="ticket-entry-list">
@@ -365,8 +397,8 @@ export default function TicketDesk() {
                 </span>
                 <Badge tone={e.source === 'member' ? 'gold' : 'gray'}>{e.source === 'member' ? '보유 티켓' : '카운터'} {e.cost}장</Badge>
                 <span className="flex flex-none items-center gap-1.5">
-                  {!e.member_id && !desk.archived && <button type="button" className={small} disabled={busy} onClick={() => setLinkFor(e)} data-testid="ticket-link">회원 잇기</button>}
-                  {operator && e.member_id && !desk.archived && <button type="button" className={cx(small, 'border-gold-400/60 text-gold-300')} disabled={busy} onClick={() => setPrizeFor(e)} data-testid="ticket-prize">상금</button>}
+                  {!e.member_id && !desk.archived && !blocked && <button type="button" className={small} disabled={busy} onClick={() => setLinkFor(e)} data-testid="ticket-link">회원 잇기</button>}
+                  {operator && e.member_id && !desk.archived && !blocked && <button type="button" className={cx(small, 'border-gold-400/60 text-gold-300')} disabled={busy} onClick={() => setPrizeFor(e)} data-testid="ticket-prize">상금</button>}
                   {(operator || e.source === 'stock') && <button type="button" className={cx(small, 'border-red-400/50 text-red-300')} disabled={busy} onClick={() => void cancelEntry(e)} data-testid="ticket-entry-cancel">취소</button>}
                 </span>
               </li>
@@ -423,7 +455,7 @@ export default function TicketDesk() {
       )}
 
       {prizeFor && <PrizeDialog desk={desk} entry={prizeFor} onClose={() => setPrizeFor(null)} onDone={() => { setPrizeFor(null); void q.reload() }} />}
-      {linkFor && <LinkDialog storeId={store.id} entry={linkFor} onClose={() => setLinkFor(null)} onDone={() => { setLinkFor(null); void q.reload() }} />}
+      {linkFor && <LinkDialog storeId={store.id} orgId={desk.org_id} entry={linkFor} onClose={() => setLinkFor(null)} onDone={() => { setLinkFor(null); void q.reload() }} />}
     </div>
   )
 }

@@ -90,6 +90,40 @@ describe('모드 바꾸기', () => {
     await w.context.close()
   })
 
+  test('Windows 대비 테마(강제 색상)가 켜져 있어도 앱의 색 그대로 보인다', async () => {
+    // 강제 색상에서는 바탕색이 사라지고 글자 뒤에 불투명한 상자가 깔려, 클락의 글자가 서로를 가리고 잘려 보였다
+    const colors = (page: Page) => page.evaluate(`(() => {
+      const css = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'none' }
+      return {
+        page: css('html', 'backgroundColor'), timer: css('.face-timer', 'color'), level: css('.face-level', 'color'),
+        blinds: css('.face-blinds', 'color'), block: css('.face-block', 'backgroundColor'), cell: css('.face-cell', 'backgroundColor'),
+        head: css('[data-theme="dark"] header', 'backgroundColor'),
+      }
+    })()`) as Promise<Record<string, string>>
+    const plain = await newPage(browser, { width: 1366, height: 768 }, 'dark')
+    await plain.page.goto(appUrl(`/c/${clockId}`))
+    await plain.page.getByTestId('clock-face').waitFor()
+    const want = await colors(plain.page)
+    await plain.context.close()
+
+    const w = await newPage(browser, { width: 1366, height: 768 }, 'dark')
+    await w.page.emulateMedia({ forcedColors: 'active' })
+    await w.page.goto(appUrl(`/c/${clockId}`))
+    await w.page.getByTestId('clock-face').waitFor()
+    expect(await w.page.evaluate(`matchMedia('(forced-colors: active)').matches`), '강제 색상 상태로 열렸다').toBe(true)
+    expect(await colors(w.page)).toEqual(want)
+    await w.page.waitForTimeout(700)
+    await shot(w.page, 'theme-forced-colors-clock')
+    // 다른 화면(손님 첫 화면)도 앱의 다크 모드 색 그대로다
+    await w.page.goto(appUrl('/'))
+    await w.page.getByTestId('lobby-summary').waitFor()
+    expect(await brightness(w.page)).toBeLessThan(0.12)
+    expect(await lowContrast(w.page)).toEqual([])
+    await shot(w.page, 'theme-forced-colors-lobby')
+    expect(w.errors).toEqual([])
+    await w.context.close()
+  })
+
   test('클락 화면은 라이트 모드에서도 어둡다 (TV·방송 화면)', async () => {
     const w = await newPage(browser, { width: 1366, height: 768 }, 'light')
     await w.page.goto(appUrl(`/c/${clockId}`))

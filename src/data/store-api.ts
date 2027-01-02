@@ -31,6 +31,8 @@ export interface TournamentRow {
   guarantee: number | null
   prize_unit: string
   payouts: unknown
+  /** 직접 적은 등수별 상금 글자 */
+  prize_labels: unknown
   /** 매주 반복할 요일 (0=일 … 6=토). 비어 있으면 반복하지 않는다 */
   repeat_days: number[]
   /** 반복으로 만들어진 게임이면 원본 게임의 id */

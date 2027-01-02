@@ -5,7 +5,7 @@ import { useMyStore } from '../../auth/AuthProvider'
 import { Badge, Button, Card, ErrorNote, Field, Input, Loading, PageHeader, Select, Textarea, Toggle, cx, useAction, useFeedback } from '../../components/ui'
 import { applyStructure } from '../../data/commands'
 import { useQuery } from '../../data/hooks'
-import { payoutPreset, placeLabel, sanitizePayouts } from '../../engine/prize'
+import { PRIZE_LABEL_MAX, cleanLabel, labelLength, payoutPreset, placeLabel, sanitizeLabels, sanitizePayouts, trimLabel } from '../../engine/prize'
 import {
   combineDateTime, formatDuration, loadDesigns, loadStructures, loadTournament, removeImage, splitDateTime, uploadImage,
   type DesignRow, type TournamentRow,
@@ -34,6 +34,10 @@ interface Form {
   guarantee: string
   addon_chips: string
   addon_price: string
+  /** 입상 상금을 넣는 방법: 직접 적기(text) · 비율로 계산(pct) */
+  prize_mode: 'text' | 'pct'
+  /** 직접 적은 등수별 상금, 1등부터 */
+  prize_labels: string[]
   /** 입상 비율(%), 1등부터 */
   payouts: string[]
   /** 매주 반복할 요일 (0=일 … 6=토) */
@@ -45,13 +49,15 @@ const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
 const EMPTY: Form = {
   name: '', description: '', date: '', time: '', auto_start: false, entries: '', starting_chips: '', structure_id: '', design_id: '',
   is_public: true, logo_path: null, reg_close_level: '', reg_close_after_break: false,
-  buy_in: '', prize_unit: '', guarantee: '', addon_chips: '', addon_price: '', payouts: [], repeat_days: [],
+  buy_in: '', prize_unit: '', guarantee: '', addon_chips: '', addon_price: '', prize_mode: 'text', prize_labels: [], payouts: [], repeat_days: [],
 }
 
 const numText = (v: number | null): string => (v === null ? '' : String(v))
 
 function toForm(t: TournamentRow): Form {
   const { date, time } = splitDateTime(t.start_at)
+  const labels = sanitizeLabels(t.prize_labels)
+  const payouts = sanitizePayouts(t.payouts).map(String)
   return {
     name: t.name,
     description: t.description,
@@ -71,7 +77,10 @@ function toForm(t: TournamentRow): Form {
     guarantee: numText(t.guarantee),
     addon_chips: numText(t.addon_chips),
     addon_price: numText(t.addon_price),
-    payouts: sanitizePayouts(t.payouts).map(String),
+    // 직접 적은 상금이 있으면 그쪽이 쓰인다. 둘 다 없으면 직접 적기부터 보여 준다
+    prize_mode: labels.length > 0 || payouts.length === 0 ? 'text' : 'pct',
+    prize_labels: labels,
+    payouts,
     repeat_days: Array.isArray(t.repeat_days) ? [...t.repeat_days].sort() : [],
   }
 }
@@ -202,10 +211,25 @@ export default function TournamentEdit() {
   const payoutValues = form.payouts.map((p) => Number(p))
   const payoutSum = payoutValues.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)
   const payoutsValid = payoutValues.every((p) => Number.isFinite(p) && p > 0 && p <= 100) && payoutSum <= 100.0001
+  const textMode = form.prize_mode === 'text'
+  const labelValues = form.prize_labels.map(trimLabel)
+  const labelsValid = labelValues.every((x) => x !== '' && labelLength(x) <= PRIZE_LABEL_MAX)
+  const placeCount = textMode ? form.prize_labels.length : form.payouts.length
+  /** 입상 인원을 고른다: 상금 글자는 적어 둔 값을 남기고 자리만 맞춘다. 비율은 10명까지 기본 비율로 채운다 */
+  const setPlaces = (n: number) => {
+    const resize = (list: string[]) => [...list, ...Array<string>(Math.max(0, n - list.length)).fill('')].slice(0, n)
+    if (textMode) set({ prize_labels: resize(form.prize_labels) })
+    else set({ payouts: n === 0 ? [] : n <= 10 ? payoutPreset(n).map(String) : resize(form.payouts) })
+  }
+  /** 자리 추가·빼기: 넣어 둔 값은 건드리지 않고 마지막 자리만 붙이거나 뺀다 */
+  const addPlace = () => (textMode ? set({ prize_labels: [...form.prize_labels, ''] }) : set({ payouts: [...form.payouts, ''] }))
+  const dropPlace = () => (textMode ? set({ prize_labels: form.prize_labels.slice(0, -1) }) : set({ payouts: form.payouts.slice(0, -1) }))
+  // 고른 방법에 자리가 없으면 다른 방법으로 넣어 둔 값이 그대로 쓰인다 (방법 버튼만 눌러 보고 저장해도 지워지지 않는다)
+  const otherInUse = placeCount === 0 && (textMode ? form.payouts.length > 0 : form.prize_labels.length > 0)
   // 이미 입력한 탈락 수보다 엔트리를 적게 고칠 수는 없다
   const bustsNow = isNew ? 0 : loaded?.busts ?? 0
   const entriesTooFew = typeof entries === 'number' ? entries < bustsNow : entries === null && bustsNow > 0
-  const prizeValid = buyIn !== undefined && guarantee !== undefined && addonChips !== undefined && addonPrice !== undefined && payoutsValid
+  const prizeValid = buyIn !== undefined && guarantee !== undefined && addonChips !== undefined && addonPrice !== undefined && (textMode ? labelsValid : payoutsValid)
   const valid = form.name.trim() !== '' && entries !== undefined && !entriesTooFew && chips !== undefined && regValid && prizeValid
   const dirty = isNew || (loaded !== undefined && loaded !== null && JSON.stringify(toForm(loaded)) !== JSON.stringify(form))
   const clocks = isNew ? [] : feed.clocks.filter((c) => c.tournament_id === tournamentId)
@@ -243,7 +267,11 @@ export default function TournamentEdit() {
       guarantee: guarantee ?? null,
       addon_chips: addonChips ?? null,
       addon_price: addonPrice ?? null,
-      payouts: payoutValues,
+      // 고른 방법에 자리를 넣었으면 그 값을 저장하고 다른 방법의 값은 비운다.
+      // 자리가 없으면 그 방법의 값만 비우고, 다른 방법으로 저장해 둔 값은 건드리지 않는다
+      ...(textMode
+        ? (labelValues.length > 0 ? { prize_labels: labelValues, payouts: [] } : { prize_labels: [] })
+        : (payoutValues.length > 0 ? { payouts: payoutValues, prize_labels: [] } : { payouts: [] })),
       structure_id: form.structure_id || null,
       design_id: form.design_id || null,
       is_public: form.is_public,
@@ -436,7 +464,7 @@ export default function TournamentEdit() {
           </div>
           <fieldset className="rounded-2xl border-2 border-ink-700 p-4 sm:col-span-2" data-testid="prize-fields">
             <legend className="px-1.5 text-sm font-bold text-white">프라이즈 (선택)</legend>
-            <p className="mb-3 text-xs text-ink-300">바이인이나 개런티를 넣으면 클락과 손님 화면에 프라이즈 풀이 나오고, 개런티에 모자라는 금액은 오버레이로 표시됩니다. 비워 두면 아무것도 나오지 않습니다.</p>
+            <p className="mb-3 text-xs text-ink-300">바이인이나 개런티를 넣으면 클락과 손님 화면에 프라이즈 풀이 나오고, 개런티에 모자라면 모자라는 비율이 오버레이(%)로 표시됩니다. 등수별 상금은 아래 “입상 상금”에 적습니다. 비워 두면 아무것도 나오지 않습니다.</p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="바이인" error={buyIn === undefined ? '0 이상의 숫자로 입력해 주세요.' : null} hint="엔트리 하나가 프라이즈에 보태는 금액">
                 <Input type="number" inputMode="numeric" min={0} name="buy_in" value={form.buy_in} onChange={(e) => set({ buy_in: e.target.value })} />
@@ -454,32 +482,54 @@ export default function TournamentEdit() {
                 <Input type="number" inputMode="numeric" min={0} name="addon_price" value={form.addon_price} onChange={(e) => set({ addon_price: e.target.value })} />
               </Field>
             </div>
-            <div className="mt-4">
+            <div className="mt-4" data-testid="prize-places">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-ink-200">입상 비율</span>
-                <Select
-                  aria-label="입상 인원"
-                  name="payout_places"
-                  className="w-auto"
-                  value={String(form.payouts.length)}
-                  onChange={(e) => {
-                    const n = Number(e.target.value)
-                    set({ payouts: n === 0 ? [] : n <= 10 ? payoutPreset(n).map(String) : [...form.payouts, ...Array(Math.max(0, n - form.payouts.length)).fill('')].slice(0, n) })
-                  }}
-                >
+                <span className="text-sm font-medium text-ink-200">입상 상금</span>
+                <div className="flex gap-1.5" role="group" aria-label="상금 넣는 방법">
+                  <Button size="sm" variant={textMode ? 'primary' : 'secondary'} aria-pressed={textMode} onClick={() => set({ prize_mode: 'text' })} data-testid="prize-mode-text">직접 적기</Button>
+                  <Button size="sm" variant={textMode ? 'secondary' : 'primary'} aria-pressed={!textMode} onClick={() => set({ prize_mode: 'pct' })} data-testid="prize-mode-pct">비율로 계산</Button>
+                </div>
+                <Select aria-label="입상 인원" name="payout_places" className="w-auto!" value={String(placeCount)} onChange={(e) => setPlaces(Number(e.target.value))}>
                   <option value="0">정하지 않음</option>
-                  {Array.from({ length: Math.max(10, form.payouts.length) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}명 입상</option>)}
+                  {Array.from({ length: Math.max(10, placeCount) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}명 입상</option>)}
                 </Select>
-                {form.payouts.length > 0 && (
-                  <>
-                    <Button size="sm" disabled={form.payouts.length >= 50} onClick={() => set({ payouts: [...form.payouts, ''] })}>자리 추가</Button>
-                    <span className={cx('text-xs font-semibold', !payoutsValid ? 'text-red-300' : Math.abs(payoutSum - 100) < 0.0001 ? 'text-emerald-300' : 'text-amber-300')} data-testid="payout-sum">
-                      합계 {Number(payoutSum.toFixed(2))}%{payoutSum > 100.0001 ? ' — 100%를 넘을 수 없습니다' : Math.abs(payoutSum - 100) < 0.0001 ? '' : ' — 100%가 아닙니다'}
-                    </span>
-                  </>
+                {placeCount > 0 && <Button size="sm" disabled={placeCount >= 50} onClick={addPlace}>자리 추가</Button>}
+                {!textMode && form.payouts.length > 0 && (
+                  <span className={cx('text-xs font-semibold', !payoutsValid ? 'text-red-300' : Math.abs(payoutSum - 100) < 0.0001 ? 'text-emerald-300' : 'text-amber-300')} data-testid="payout-sum">
+                    합계 {Number(payoutSum.toFixed(2))}%{payoutSum > 100.0001 ? ' — 100%를 넘을 수 없습니다' : Math.abs(payoutSum - 100) < 0.0001 ? '' : ' — 100%가 아닙니다'}
+                  </span>
                 )}
+                {textMode && form.prize_labels.length > 0 && !labelsValid && <span className="text-xs font-semibold text-red-300" data-testid="prize-label-error">비어 있는 등수가 있습니다</span>}
               </div>
-              {form.payouts.length > 0 && (
+              <p className="mb-2 text-xs text-ink-300">
+                {textMode
+                  ? `등수마다 상금을 적으면 클락과 손님 화면에 그대로 나옵니다 (예: 300만, 티켓 10장. ${PRIZE_LABEL_MAX}자까지).`
+                  : '프라이즈 풀을 비율대로 나눈 금액이 나옵니다. 엔트리가 늘면 금액도 함께 늘어납니다.'}
+                {' '}게임이 시작되고 탈락을 세면 클락에는 아직 정해지지 않은 등수만 남습니다: 7등이 나오면 1~6등. 레지 마감 레벨을 정해 두면 마감 전에는 줄이지 않습니다.
+              </p>
+              {otherInUse && (
+                <p className="mb-2 text-xs font-semibold text-amber-300" data-testid="prize-other-note">
+                  {textMode
+                    ? '지금은 비율로 계산한 금액이 나옵니다. 여기에 상금을 적어 저장하면 적은 글자로 바뀝니다.'
+                    : '지금은 직접 적은 상금이 나옵니다. 여기에 비율을 넣어 저장하면 계산한 금액으로 바뀝니다.'}
+                </p>
+              )}
+              {textMode && form.prize_labels.length > 0 && (
+                <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {form.prize_labels.map((label, i) => (
+                    <li key={i} className="flex items-center gap-1.5">
+                      <span className="w-9 flex-none text-right font-num text-xs font-semibold text-ink-300">{placeLabel(i + 1)}</span>
+                      <Input
+                        maxLength={PRIZE_LABEL_MAX} aria-label={`${i + 1}등 상금`} placeholder="상금"
+                        aria-invalid={trimLabel(label) === ''}
+                        value={label}
+                        onChange={(e) => set({ prize_labels: form.prize_labels.map((x, j) => (j === i ? cleanLabel(e.target.value) : x)) })}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {!textMode && form.payouts.length > 0 && (
                 <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {form.payouts.map((pct, i) => (
                     <li key={i} className="flex items-center gap-1.5">
@@ -495,9 +545,9 @@ export default function TournamentEdit() {
                   ))}
                 </ol>
               )}
-              {form.payouts.length > 0 && (
+              {placeCount > 0 && (
                 <div className="mt-2 flex justify-end">
-                  <Button size="sm" variant="ghost" onClick={() => set({ payouts: form.payouts.slice(0, -1) })}>마지막 자리 빼기</Button>
+                  <Button size="sm" variant="ghost" onClick={dropPlace}>마지막 자리 빼기</Button>
                 </div>
               )}
             </div>

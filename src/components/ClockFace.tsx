@@ -4,9 +4,10 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { alertSnapshot, detectAlert, type AlertSnapshot, type ClockAlert } from '../data/alerts'
 import { useClockView, usePrize, useRegistration, useServerSecond } from '../data/hooks'
 import type { ClockData } from '../data/types'
-import { FONTS, contrastOn, isRowLayout, sanitizeDesign, withAlpha, type DesignConfig } from '../design/config'
+import { FONTS, contrastOn, isRowLayout, isSideLayout, sanitizeDesign, withAlpha, type DesignConfig, type InfoId } from '../design/config'
 import { formatChips, formatClock, type ClockView, type LevelSegment } from '../engine/clock'
-import { formatPrizeShort } from '../engine/prize'
+import { placeSides } from '../engine/info-layout'
+import { awardsLeft, formatPrizeShort, payLayout } from '../engine/prize'
 import type { RegView } from '../engine/registration'
 import { playAlertSound } from '../lib/alert-sound'
 import { assetUrl } from '../lib/supabase'
@@ -52,6 +53,25 @@ function useClockAlert(clockId: string, v: ClockView, reg: RegView | null, enabl
 
 const blindsText = (l: LevelSegment) => `${formatChips(l.sb)} / ${formatChips(l.bb)}`
 
+/** 부가 정보 한 칸 */
+interface Cell { cap: string; value: string; id: string; off?: boolean; hot?: boolean }
+/** 옆 칸에 놓이는 것: 정보 한 칸 또는 상금 목록 */
+type SideItem = Cell | 'pay'
+
+/**
+ * 세로 칸 하나에 놓인 것이 많아 넘칠 때 그 칸의 글자만 줄이는 배율.
+ * room 은 칸의 높이 예산(u): 16:9 화면의 높이 56u 에서 위아래 여백·머리줄·간격을 뺀 값보다 조금 작게 잡는다.
+ * 정보 한 칸은 여백 2.2u + 글자 5.2u(부가 정보 배율을 따른다), 상금 목록은 제목·여백 5.2u + 줄마다 글자 크기의 1.7배.
+ * 어림값이라 그래도 넘치면 useFit 이 화면 전체를 줄인다.
+ */
+function columnScale(cells: number, payRows: number, infoScale: number, room = 42): number {
+  const pay = payRows > 0 ? 5.2 + payRows * 1.7 * Math.min(2.6, 22 / payRows) : 0
+  const count = cells + (payRows > 0 ? 1 : 0)
+  const gaps = 1.2 * Math.max(0, count - 1)   // 칸 사이 간격은 줄어들지 않는다
+  const need = cells * (2.2 + 5.2 * infoScale) + pay
+  return need + gaps > room ? Math.max(0.5, (room - gaps) / need) : 1
+}
+
 /**
  * 내용이 칸보다 크면 통째로 줄인다. 글자 크기 배율을 키웠거나 설명이 길거나 칸이 납작해도 겹치지 않게 하는 안전장치.
  * 필요한 크기를 실제로 재서 배율(전체 --k, 글자별 --s)을 정한다. 칸 크기·글꼴·내용(key)이 바뀔 때만 다시 잰다.
@@ -64,7 +84,7 @@ function useFit(ref: RefObject<HTMLDivElement | null>, key: string) {
     const fit = () => {
       el.style.setProperty('--k', '1')
       // 가로: 한 줄 글자가 자기 칸보다 길면 그 글자만 줄인다 (긴 게임 이름, 큰 블라인드 숫자)
-      el.querySelectorAll<HTMLElement>('.face-title, .face-level, .face-note, .face-cell b, .face-cell span, .face-reg').forEach((text) => {
+      el.querySelectorAll<HTMLElement>('.face-title, .face-level, .face-note, .face-next, .face-cell b, .face-cell span, .face-reg').forEach((text) => {
         text.style.setProperty('--s', '1')
         const need = text.scrollWidth
         const have = text.clientWidth
@@ -215,7 +235,8 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   const alertColor = !alert ? d.accentColor
     : alert.kind === 'last_level' || alert.kind === 'reg_close' ? d.warnColor : alert.kind === 'level' ? d.accentColor : d.breakColor
   // 레지 마감: 마감 전에는 "어느 시점에 마감되는지"와 남은 시간, 마감 뒤에는 "레지 / 마감"
-  const regCell = !reg || !d.showReg || s.state === 'finished' ? null
+  const shows = (id: InfoId) => d.infoLeft.includes(id) || d.infoRight.includes(id)
+  const regCell = !reg || !shows('reg') || s.state === 'finished' ? null
     : reg.closed ? { cap: '레지', value: '마감', closed: true }
     : { cap: `레지 마감 · ${reg.point}`, value: formatClock(reg.remainingMs), closed: false }
 
@@ -238,8 +259,6 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
     '--f-warn': d.warnColor,
     '--f-break': d.breakColor,
     '--f-panel': withAlpha(d.panelColor, d.panelOpacity),
-    '--f-border': d.borderWidth > 0 ? withAlpha(d.borderColor, 0.85) : 'transparent',
-    '--f-border-w': d.borderWidth,
     '--f-radius': d.radius,
     '--f-track': withAlpha(d.textColor, 0.14),
     '--f-glow': withAlpha(s.warn ? d.warnColor : d.accentColor, 0.75),
@@ -268,35 +287,93 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   const bgImage = assetUrl('images', d.bgImage)
   const logo = d.showLogo ? assetUrl('images', clock.logo_path) ?? assetUrl('images', clock.store.logo_path) : null
   const next = v.nextLevel
-  // 아랫줄: 다음 레벨 · 다음 브레이크까지 · 레지 마감까지 · 인원 · 평균 스택(또는 시작 칩) · 프라이즈 · 입상 금액
-  const foot: { cap: string; value: string; id?: string; off?: boolean; wide?: boolean }[] = []
-  if (s.state !== 'finished') {
-    if (d.showNext && !s.isBreak) {
-      foot.push({ cap: 'NEXT LEVEL', value: next ? `${blindsText(next)}${next.ante > 0 ? ` (${formatChips(next.ante)})` : ''}` : '—' })
-    }
-    if (d.showNextBreak && !s.isBreak) foot.push({ cap: 'NEXT BREAK', value: v.nextBreak ? formatClock(v.nextBreak.inMs) : '—' })
-    // 작은 칸(멀티뷰)은 아랫줄이 없어 블라인드 아래 한 줄로 따로 보여 준다
-    if (regCell && !compact) foot.push({ cap: regCell.cap, value: regCell.value, id: 'reg', off: regCell.closed })
-    if (d.showInfo && prize.entries !== null) {
-      // 탈락을 입력하기 시작하면 남은 인원을 함께 보여 준다
-      foot.push(prize.tracking
-        ? { cap: 'PLAYERS', value: `${formatChips(prize.left ?? 0)} / ${formatChips(prize.entries)}`, id: 'players' }
-        : { cap: 'ENTRIES', value: formatChips(prize.entries), id: 'players' })
-    }
-    if (d.showInfo && prize.avgStack !== null && (prize.tracking || clock.addons > 0) && s.state !== 'scheduled') {
-      foot.push({ cap: 'AVG STACK', value: formatChips(prize.avgStack), id: 'avg' })
-    } else if (d.showInfo && clock.starting_chips !== null) {
-      foot.push({ cap: 'STARTING CHIPS', value: formatChips(clock.starting_chips), id: 'chips' })
+  // 양옆 칸 배치: 다음 레벨은 가운데 블라인드 아래에 두고, 나머지 정보는 옆 칸으로 보낸다 (아래에 쌓지 않는다)
+  const sideLayout = isSideLayout(d.layout)
+  const nextText = d.showNext && !s.isBreak && s.state !== 'finished'
+    ? (next ? `${blindsText(next)}${next.ante > 0 ? ` (${formatChips(next.ante)})` : ''}` : '—')
+    : null
+  // 부가 정보 한 칸씩. 보여 줄 것이 없으면(세지 않는 게임, 종료 등) null
+  const live = s.state !== 'finished'
+  const cellOf = (id: InfoId): Cell | null => {
+    switch (id) {
+      case 'players':   // 현재 인원 / 총 엔트리
+        return live && prize.entries !== null
+          ? { cap: 'PLAYERS', value: `${formatChips(prize.left ?? prize.entries)} / ${formatChips(prize.entries)}`, id } : null
+      case 'total':
+        return live && prize.totalChips !== null ? { cap: 'TOTAL CHIPS', value: formatChips(prize.totalChips), id } : null
+      case 'avg':       // 게임이 시작되기 전이나 인원을 세지 않는 게임은 시작 칩을 보여 준다
+        if (!live) return null
+        if (prize.avgStack !== null && s.state !== 'scheduled') return { cap: 'AVG STACK', value: formatChips(prize.avgStack), id }
+        return clock.starting_chips !== null ? { cap: 'STARTING CHIPS', value: formatChips(clock.starting_chips), id: 'chips' } : null
+      case 'break':
+        return live && !s.isBreak ? { cap: 'NEXT BREAK', value: v.nextBreak ? formatClock(v.nextBreak.inMs) : '—', id } : null
+      case 'reg':       // 작은 칸(멀티뷰)은 아랫줄이 없어 블라인드 아래 한 줄로 따로 보여 준다
+        return regCell && !compact ? { cap: regCell.cap, value: regCell.value, id, off: regCell.closed } : null
+      case 'pool':
+        return prize.pool !== null
+          ? { cap: prize.overlay > 0 || prize.collected === null ? 'GTD' : 'PRIZE POOL', value: formatPrizeShort(prize.pool, prize.unit), id } : null
+      case 'overlay':   // 개런티에서 아직 모자라는 비율 (금액은 적지 않는다). 개런티를 채웠거나 바이인을 넣지 않은 게임에는 나오지 않는다
+        return live && prize.overlay > 0 ? { cap: 'OVERLAY', value: `${prize.overlayPercent}%`, id, hot: true } : null
+      default:
+        return null
     }
   }
-  if (d.showPrize && prize.pool !== null) {
-    foot.push({ cap: prize.overlay > 0 || prize.collected === null ? 'GTD' : 'PRIZE POOL', value: formatPrizeShort(prize.pool, prize.unit), id: 'pool' })
-    // 입상 금액은 앞의 세 자리까지 (전체 표는 손님 화면의 게임 정보에 있다)
-    if (prize.places.length > 0) {
-      const top = prize.places.slice(0, 3).map((p) => `${p.place}. ${formatPrizeShort(p.amount)}`).join(' · ')
-      foot.push({ cap: prize.places.length > 3 ? `PAYOUTS · ${prize.places.length} PLACES` : 'PAYOUTS', value: top, id: 'payouts', wide: true })
-    }
-  }
+  // 상금 목록: 등수별 상금. 입상권 안에서 탈락이 나오면 아직 정해지지 않은 등수만 남긴다 (7등이 나오면 1~6등).
+  // 게임 시작 전과 레지가 열려 있는 동안은 줄이지 않는다. 작은 칸(멀티뷰)과 브레이크 영상 중에는 보여 주지 않는다.
+  const awards = shows('prizes') && !compact && !showMedia
+    ? awardsLeft(prize.awards, prize.left, { tracking: prize.tracking, regOpen: s.state === 'scheduled' || (reg !== null && !reg.closed) })
+    : []
+  const { cells: pay, cols: payCols } = payLayout(awards)
+  // 디자인이 정한 자리대로: 왼쪽 칸과 오른쪽 칸에 위에서부터
+  const itemsOf = (ids: InfoId[]): SideItem[] => ids.flatMap<SideItem>((id) => {
+    if (id === 'prizes') return pay.length > 0 ? ['pay'] : []
+    const cell = cellOf(id)
+    return cell ? [cell] : []
+  })
+  const isCell = (item: SideItem): item is Cell => item !== 'pay'
+  const leftItems = itemsOf(d.infoLeft)
+  const rightItems = itemsOf(d.infoRight)
+  // 옆 칸이 없는 배치·세로 화면에서는 한 줄로 놓는다. 상금 목록을 둔 칸의 정보가 뒤로 간다 (상금 목록은 맨 아래)
+  const prizesLeft = d.infoLeft.includes('prizes')
+  const flat = (prizesLeft ? [...rightItems, ...leftItems] : [...leftItems, ...rightItems]).filter(isCell)
+  // 양옆 칸: 놓을 것이 하나뿐이면 한쪽 칸만 길게 서므로 옆 칸을 만들지 않고 아래에 한 칸으로 둔다
+  const sides = sideLayout && !compact && !showMedia && (pay.length > 0 || flat.length > 1)
+  // 빈 칸을 어떻게 할지는 placeSides 가 정한다 (한쪽 칸만 쓰기 · 다른 칸의 정보로 채우기)
+  const plan = sides
+    ? placeSides<Cell>(leftItems, rightItems, { leftChosenEmpty: d.infoLeft.length === 0, rightChosenEmpty: d.infoRight.length === 0, prizesLeft })
+    : null
+  const only = plan?.only ?? null
+  const columns = (plan?.order ?? []).map((side) => {
+    const items = side === 'l' ? plan!.left : plan!.right
+    return { side, items, scale: columnScale(items.filter(isCell).length, items.includes('pay') ? pay.length : 0, d.infoScale) }
+  })
+  // 옆 칸이 없을 때의 아랫줄(sidebar 배치는 오른쪽 세로줄): 다음 레벨 + 정보
+  const foot: Cell[] = sides ? [] : [
+    ...(nextText !== null && !sideLayout && live ? [{ cap: 'NEXT LEVEL', value: nextText, id: 'next' }] : []),
+    ...flat,
+  ]
+  const payRowsBelow = payCols > 0 ? Math.ceil(pay.length / payCols) : 0
+  const footScale = d.layout === 'sidebar' ? columnScale(foot.length, 0, d.infoScale, 42 - (payRowsBelow > 0 ? payRowsBelow * 5 + 1.2 : 0)) : 1
+  // 가로 한 줄에 여섯 칸이 넘으면 칸이 좁아지므로 그 줄의 글자를 고르게 줄인다 (부가 정보 배율을 키워도 칸 폭은 늘지 않는다)
+  const rowScale = foot.length > 6 ? Math.max(0.5, 6 / (foot.length * Math.max(1, d.infoScale))) : 1
+
+  const cellNode = (item: Cell) => (
+    <div className="face-cell" key={item.id} data-testid={`face-${item.id}`} data-closed={item.id === 'reg' ? (item.off ? '1' : '0') : undefined} data-hot={item.hot ? '1' : undefined}>
+      <span>{item.cap}</span>
+      <b>{item.value}</b>
+    </div>
+  )
+  const payNode = pay.length > 0 && (
+    <div className="face-pay" key="pay" data-testid="face-pay" data-count={pay.length} style={{ '--pay-cols': payCols, '--pay-n': pay.length } as CSSProperties}>
+      <div className="face-pay-cap">PRIZE</div>
+      {pay.map((item) => (
+        <div className="face-cell" key={item.id} data-testid="face-award" data-place={item.id}>
+          <span>{item.cap}</span>
+          <b>{item.value}</b>
+        </div>
+      ))}
+    </div>
+  )
 
   const timerNode =
     'digits' in s.timer
@@ -313,10 +390,11 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
   // 칸에 맞는지 다시 재야 하는 경우: 배치·글자 크기·보이는 항목·글자 수가 바뀔 때
   const inRef = useRef<HTMLDivElement>(null)
   useFit(inRef, [
-    d.layout, d.titleScale, d.levelScale, d.timerScale, d.blindsScale, d.infoScale, d.logoScale, d.borderWidth, d.titleFont, d.timerFont, d.blindsFont,
+    d.layout, d.titleScale, d.levelScale, d.timerScale, d.blindsScale, d.infoScale, d.logoScale, d.titleFont, d.timerFont, d.blindsFont,
     d.showProgress, d.showAnte, compact, showMedia, s.state, s.isBreak, s.heading, s.headingNote, 'digits' in s.timer ? s.timer.digits.length : s.timer.word,
-    s.blindsCap, blinds, s.blindsLevel?.ante ?? 0, s.note, foot.map((x) => x.cap + x.value.length).join(), clock.name, clock.label, logo,
-    regCell ? regCell.cap + regCell.value.length : '',
+    s.blindsCap, blinds, s.blindsLevel?.ante ?? 0, s.note, nextText ?? '', sides, only ?? '', clock.name, clock.label, logo,
+    columns.map((c) => c.side + c.scale.toFixed(3) + c.items.map((x) => (x === 'pay' ? 'pay' : x.cap + x.value.length)).join()).join('/'), foot.map((x) => x.cap + x.value.length).join(), footScale.toFixed(3), rowScale.toFixed(3),
+    regCell ? regCell.cap + regCell.value.length : '', pay.map((x) => x.cap + x.value).join(), payCols,
   ].join('|'))
 
   return (
@@ -329,6 +407,8 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
       data-warn={s.warn ? '1' : '0'}
       data-anim={d.animation}
       data-compact={compact ? '1' : '0'}
+      data-sides={sides ? '1' : '0'}
+      data-only={only ?? undefined}
       data-testid="clock-face"
     >
       <div className="face-bg" style={{ background: backgroundOf(d) }} />
@@ -393,6 +473,9 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
                   <div className="face-ante"><span>ANTE</span>{formatChips(s.blindsLevel.ante)}</div>
                 )}
                 {!isRowLayout(d.layout) && s.note && <div className="face-note">{s.note}</div>}
+                {sideLayout && !compact && nextText !== null && (
+                  <div className="face-next" data-testid="face-next"><span>NEXT</span>{nextText}</div>
+                )}
               </div>
             )}
             {/* 작은 칸(멀티뷰)에는 아랫줄이 없어서 레지 마감을 한 줄로 보여 준다 */}
@@ -411,16 +494,18 @@ function ClockFaceImpl({ clock, design, compact = false, media, alerts = false }
           </div>
         )}
 
-        {!showMedia && foot.length > 0 && (
-          <div className="face-foot">
-            {foot.map((item) => (
-              <div className="face-cell" key={item.id ?? item.cap} data-testid={item.id ? `face-${item.id}` : undefined} data-wide={item.wide ? '1' : undefined} data-closed={item.id === 'reg' ? (item.off ? '1' : '0') : undefined}>
-                <span>{item.cap}</span>
-                <b>{item.value}</b>
-              </div>
-            ))}
+        {/* 양옆 칸: 상금 목록을 두는 칸을 뒤에 그린다 (세로 화면에서는 이 차례로 쌓이고, 화면 낭독도 이 차례다) */}
+        {columns.map((column) => (
+          <div className={column.side === 'l' ? 'face-foot face-foot-l' : 'face-foot'} key={column.side} data-side={column.side} style={{ '--col-k': column.scale } as CSSProperties}>
+            {column.items.map((item) => (item === 'pay' ? payNode : cellNode(item)))}
           </div>
+        ))}
+
+        {/* 옆 칸이 없을 때: 정보는 아랫줄에, 상금 목록은 맨 아래에 */}
+        {!sides && !showMedia && foot.length > 0 && (
+          <div className="face-foot" style={{ '--col-k': footScale, '--row-k': rowScale } as CSSProperties}>{foot.map(cellNode)}</div>
         )}
+        {!sides && payNode}
       </div>
     </div>
   )

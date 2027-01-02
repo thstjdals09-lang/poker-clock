@@ -186,14 +186,15 @@ describe('레지 마감', () => {
     await tv.page.setViewportSize({ width: 1280, height: 720 })
   })
 
-  test('디자인의 표시 항목에서 끌 수 있다', async () => {
+  test('디자인의 정보 배치에서 숨길 수 있다', async () => {
     const page = op.page
     await page.goto(appUrl('/store/designs/new?template=classic'))
     const preview = page.getByTestId('design-preview')
     await preview.getByTestId('face-reg').first().waitFor({ timeout: 8000 })
-    await page.getByText('레지 마감까지', { exact: true }).click()
+    await page.getByTestId('design-tab-info').click()
+    await page.getByTestId('info-hide-reg').click()
     await expect.poll(() => preview.getByTestId('face-reg').count(), { timeout: 5000 }).toBe(0)
-    await page.getByText('레지 마감까지', { exact: true }).click()
+    await page.getByTestId('info-list-off').getByTestId('info-right-reg').click()
     await expect.poll(() => preview.getByTestId('face-reg').count(), { timeout: 5000 }).toBeGreaterThan(0)
   })
 

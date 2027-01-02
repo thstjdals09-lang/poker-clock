@@ -106,6 +106,8 @@ export interface ClockData extends ClockState, ClockStateRow {
   prize_unit: string
   /** 입상 비율(%), 1등부터 */
   payouts: unknown
+  /** 매장이 직접 적은 등수별 상금 글자, 1등부터 (없으면 비율로 계산한다) */
+  prize_labels?: unknown
   is_public: boolean
   /** 손님에게 좌석표를 공개했는지 (켜져 있으면 손님 화면에 좌석표 링크가 나온다) */
   seat_public?: boolean

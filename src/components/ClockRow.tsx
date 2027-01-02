@@ -27,7 +27,7 @@ export function PrizeTags({ prize, finished = false, className }: { prize: Prize
   if (prize.pool !== null) {
     tags.push({ id: 'pool', text: `${prize.overlay > 0 || prize.collected === null ? 'GTD' : '프라이즈'} ${formatPrizeShort(prize.pool, prize.unit)}`, tone: 'gold' })
   }
-  if (prize.overlay > 0 && !finished) tags.push({ id: 'overlay', text: `오버레이 ${formatPrizeShort(prize.overlay, prize.unit)}`, tone: 'hot' })
+  if (prize.overlay > 0 && !finished) tags.push({ id: 'overlay', text: `오버레이 ${prize.overlayPercent}%`, tone: 'hot' })
   if (tags.length === 0) return null
   return (
     <div className={cx('flex flex-wrap gap-1.5', className)} data-testid="prize-tags">

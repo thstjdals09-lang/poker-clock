@@ -84,9 +84,10 @@ describe.each(VIEWPORTS)('화면 크기 $name ($width x $height)', (vp) => {
         const report = await faces(guest.page)
         expect(faceProblems(report), `클락 ${i + 1}${tv ? ' (TV)' : ''}`).toEqual([])
         expect(await overflowX(guest.page)).toBeLessThanOrEqual(1)
-        // 멀리서도 읽히게: 타이머 글자 높이가 화면 높이의 일정 비율 이상
+        // 멀리서도 읽히게: 타이머 글자 높이가 화면 높이의 일정 비율 이상.
+        // 1시간이 넘는 레벨(시:분:초 일곱 글자, 네 번째 클락)은 양옆 칸 사이의 가운데 칸에 들어가야 해서 4:3 화면에서는 조금 작아진다
         const ratio = report[0].timer!.h / vp.height
-        expect(ratio, `타이머 높이 비율 (클락 ${i + 1})`).toBeGreaterThanOrEqual(landscape ? 0.2 : 0.09)
+        expect(ratio, `타이머 높이 비율 (클락 ${i + 1})`).toBeGreaterThanOrEqual(!landscape ? 0.09 : i === 3 ? 0.16 : 0.2)
         if (tv) await shot(guest.page, `resp-${vp.name}-clock${i + 1}-tv`)
       }
     }

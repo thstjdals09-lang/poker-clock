@@ -62,6 +62,13 @@
   --font-num: 'Oswald', 'Arial Narrow', system-ui, sans-serif;
 }
 
+/* Windows 의 대비 테마(강제 색상)가 켜져 있어도 이 앱의 색을 그대로 쓴다.
+   강제 색상에서는 바탕색이 사라지고 글자 뒤에 불투명한 상자가 깔려, 클락의 글자가 서로를 가리고 잘려 보인다.
+   다크·라이트 두 모드 모두 글자 대비를 맞춰 두었으므로 앱이 정한 색으로 보여 준다. */
+:root {
+  forced-color-adjust: none;
+}
+
 /* 다크 모드: 로고의 검정 바탕(#091114)에 크림색 글자 */
 :root,
 [data-theme='dark'] {

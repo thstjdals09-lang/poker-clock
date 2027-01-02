@@ -44,9 +44,9 @@
 .face-chip { padding: 0.25em 0.8em; border-radius: 99em; font-weight: 700; font-size: 0.92em; background: var(--f-chip-bg); color: var(--f-chip-fg); }
 .face[data-state='paused'] .face-chip { animation: face-blink 1.6s steps(1) infinite; }
 
-/* ── 가운데 ── */
+/* ── 가운데 ── (칸은 바탕색으로만 구분한다. 선으로 된 테두리는 쓰지 않는다) */
 .face-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: calc(1.4 * var(--u)); }
-.face-block { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(0.5 * var(--u)); padding: calc(1.2 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
+.face-block { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(0.5 * var(--u)); padding: calc(1.2 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
 .face-level { max-width: 100%; overflow: hidden; font-size: calc(4 * var(--u) * var(--f-level-scale) * var(--s, 1)); font-weight: 700; color: var(--f-accent); letter-spacing: 0.12em; font-family: var(--f-blinds-font); white-space: nowrap; }
 .face-level em { font-style: normal; color: var(--f-muted); font-size: 0.6em; margin-left: 0.6em; letter-spacing: 0.04em; }
 .face-timer { --size: calc(19 * var(--u) * var(--f-timer-scale)); font-family: var(--f-timer-font); font-weight: var(--f-timer-weight); color: var(--f-timer); font-size: min(var(--size), calc(var(--fit) / var(--tw))); line-height: 0.95; white-space: nowrap; display: flex; justify-content: center; }
@@ -60,25 +60,38 @@
 .face-blinds s { text-decoration: none; color: var(--f-muted); margin: 0 0.22em; font-weight: 400; }
 .face-ante { font-size: calc(3 * var(--u) * var(--f-blinds-scale)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); color: var(--f-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .face-ante span { color: var(--f-muted); font-size: 0.62em; letter-spacing: 0.2em; margin-right: 0.6em; font-weight: 600; }
+/* 다음 레벨 한 줄: 양옆 칸 배치에서 블라인드 아래에 둔다 */
+.face-next { max-width: 100%; overflow: hidden; margin-top: calc(0.5 * var(--u)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); font-size: calc(3.2 * var(--u) * var(--f-blinds-scale) * var(--s, 1)); color: var(--f-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.face-next span { color: var(--f-muted); font-size: 0.5em; letter-spacing: 0.2em; margin-right: 0.7em; font-weight: 600; }
 .face-note { font-size: calc(2 * var(--u) * var(--f-info-scale) * var(--s, 1)); color: var(--f-muted); text-align: center; max-width: 80cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── 아랫줄 ── */
 .face-foot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(1.2 * var(--u)); }
-.face-cell { display: flex; flex-direction: column; align-items: center; gap: calc(0.4 * var(--u)); padding: calc(0.9 * var(--u)) calc(1 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
+.face-cell { display: flex; flex-direction: column; align-items: center; gap: calc(0.4 * var(--u)); padding: calc(0.9 * var(--u)) calc(1 * var(--u)); background: var(--f-panel); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
 .face-cell span { max-width: 100%; overflow: hidden; font-size: calc(1.45 * var(--u) * var(--f-info-scale) * var(--s, 1)); color: var(--f-muted); letter-spacing: 0.18em; font-weight: 600; white-space: nowrap; }
 /* 레지 마감 칸: 한글 제목이라 자간을 좁히고 숫자와 같은 글꼴로 또렷하게. 마감되면 값을 흐리게 */
 .face-cell[data-closed] span { font-family: var(--f-blinds-font); font-size: calc(1.6 * var(--u) * var(--f-info-scale) * var(--s, 1)); letter-spacing: 0.03em; }
 .face-cell[data-closed='1'] b { color: var(--f-muted); }
-/* 입상 금액 칸은 글이 길어 두 칸을 쓴다 (세로로 쌓이는 배치에서는 한 칸) */
-.face-foot .face-cell[data-wide] { grid-column: span 2; }
-.face[data-layout='sidebar'][data-compact='0'] .face-foot .face-cell[data-wide] { grid-column: auto; }
+/* 오버레이 칸: 값을 강조 색으로 */
+.face-cell[data-hot='1'] b { color: var(--f-accent); }
 /* 작은 칸(멀티뷰)의 레지 마감 한 줄 */
 .face-reg { align-self: center; max-width: 100%; overflow: hidden; font-family: var(--f-blinds-font); font-size: calc(2.6 * var(--u) * var(--s, 1)); color: var(--f-muted); white-space: nowrap; }
 .face-reg b { color: var(--f-text); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); font-variant-numeric: tabular-nums; }
 .face-cell b { min-width: 0; font-size: calc(2.9 * var(--u) * var(--f-info-scale) * var(--s, 1)); font-family: var(--f-blinds-font); font-weight: var(--f-blinds-weight); white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
+/* ── 상금 줄: 등수별 상금. 한 줄에 여섯 칸까지(긴 글자가 있으면 네 칸), 줄마다 고르게 나눠 12칸까지.
+   칸 나누기는 src/engine/prize.ts 의 payLayout 이 정해 --pay-cols 로 준다.
+   글자 크기는 "부가 정보" 배율을 1.15 까지만 따른다 (더 키우면 긴 상금 글자가 칸에 들어가지 않는다) ── */
+.face-pay { display: grid; grid-template-columns: repeat(var(--pay-cols, 1), minmax(0, 1fr)); gap: calc(0.8 * var(--u)); }
+/* 목록 제목: 왼쪽 세로 칸으로 놓일 때만 보인다 */
+.face-pay-cap { display: none; }
+.face-pay .face-cell { flex-direction: row; align-items: baseline; justify-content: center; gap: calc(0.9 * var(--u)); padding: calc(0.7 * var(--u)) calc(1 * var(--u)); }
+.face-pay .face-cell span { flex: none; color: var(--f-accent); letter-spacing: 0.06em; font-family: var(--f-blinds-font); font-size: calc(1.7 * var(--u) * min(var(--f-info-scale), 1.15) * var(--s, 1)); }
+.face-pay .face-cell b { font-size: calc(2.5 * var(--u) * min(var(--f-info-scale), 1.15) * var(--s, 1)); }
+
 /* ── 배치 ── (종류와 이름은 src/design/config.ts 의 LAYOUT_IDS)
-   center 는 위의 기본 모양 그대로다. 옆으로 나란한 배치는 세로로 긴 칸(휴대폰)에서 위아래로 쌓인다 (맨 아래 @container). */
+   center · focus · blinds 는 가로 화면에서 상금과 부가 정보를 양옆 세로 칸에 둔다 (아래 @container 의 data-sides).
+   옆으로 나란한 배치는 세로로 긴 칸(휴대폰)에서 위아래로 쌓인다 (맨 아래 @container). */
 /* split: 시간 왼쪽 · 블라인드 오른쪽   mirror: 그 반대 */
 .face:is([data-layout='split'], [data-layout='mirror']) .face-in { --fit: 50cqw; }
 .face:is([data-layout='split'], [data-layout='mirror']) .face-main { flex-direction: row; align-items: stretch; }
@@ -99,6 +112,49 @@
 .face[data-layout='blinds'] .face-ante { font-size: calc(4.4 * var(--u) * var(--f-blinds-scale)); }
 .face[data-layout='blinds'] .face-block { padding-top: calc(0.6 * var(--u)); padding-bottom: calc(0.6 * var(--u)); }
 @container face (min-aspect-ratio: 1001/1000) {
+  /* 양옆 칸 (center · focus · blinds): 아래에 정보를 쌓지 않는다.
+     가운데에는 시간·블라인드·다음 레벨, 왼쪽 칸과 오른쪽 칸에는 디자인의 "정보 배치"가 정한 정보 (기본: 왼쪽에 프라이즈 풀·상금 목록, 오른쪽에 인원·칩·브레이크·레지).
+     옆에 놓을 것이 하나뿐이거나 없으면 data-sides 가 0 이라 기본 모양 그대로다. */
+  .face[data-sides='1'] .face-in {
+    /* 타이머를 크게 유지하려고 옆 칸은 좁게(22u), 가운데 칸의 좌우 여백도 줄인다.
+       --fit 은 가운데 칸의 안쪽 폭(100 − 바깥 여백 5.2 − 옆 칸 44 − 간격 2.8 − 칸 여백 2 = 46)보다 조금 작게 */
+    --fit: 45cqw;
+    display: grid;
+    grid-template-columns: calc(22 * var(--u)) minmax(0, 1fr) calc(22 * var(--u));
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: calc(1.4 * var(--u));
+  }
+  .face[data-sides='1'] .face-main > .face-block { padding-left: calc(1 * var(--u)); padding-right: calc(1 * var(--u)); }
+  .face[data-sides='1'] .face-head { grid-column: 1 / -1; grid-row: 1; }
+  .face[data-sides='1'] .face-main { grid-column: 2; grid-row: 2; }
+  /* 옆 칸 하나: 디자인의 "정보 배치"가 정한 차례대로 위에서부터. 정보 칸들은 남는 높이를 고르게 나눠 갖고, 상금 목록이 있으면 목록이 남는 높이를 갖는다 */
+  .face[data-sides='1'] .face-foot { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
+  .face[data-sides='1'] .face-foot-l { grid-column: 1; }
+  /* 한쪽 칸만 쓰는 경우 (다른 쪽 칸을 비워 둔 디자인): 가운데 칸이 그만큼 넓어진다.
+     --fit 은 가운데 칸의 안쪽 폭(100 − 바깥 여백 5.2 − 옆 칸 22 − 간격 1.4 − 칸 여백 2 = 69.4)보다 조금 작게 */
+  .face[data-sides='1'][data-only] .face-in { --fit: 68cqw; }
+  .face[data-sides='1'][data-only='l'] .face-in { grid-template-columns: calc(22 * var(--u)) minmax(0, 1fr); }
+  .face[data-sides='1'][data-only='r'] .face-in { grid-template-columns: minmax(0, 1fr) calc(22 * var(--u)); }
+  .face[data-sides='1'][data-only='r'] .face-main { grid-column: 1; }
+  .face[data-sides='1'][data-only='r'] .face-foot { grid-column: 2; }
+  /* --col-k: 한 칸에 놓은 것이 많아 세로로 넘칠 때 ClockFace 가 계산해 넣는 그 칸만의 축소 배율 (columnScale) */
+  .face[data-sides='1'] .face-foot > .face-cell { flex: 1 1 auto; justify-content: center; gap: calc(0.4 * var(--u) * var(--col-k, 1)); padding: calc(0.9 * var(--u) * var(--col-k, 1)) calc(1 * var(--u)); }
+  .face[data-sides='1'] .face-foot > .face-cell span { font-size: calc(1.45 * var(--u) * var(--f-info-scale) * var(--col-k, 1) * var(--s, 1)); }
+  .face[data-sides='1'] .face-foot > .face-cell[data-closed] span { font-size: calc(1.6 * var(--u) * var(--f-info-scale) * var(--col-k, 1) * var(--s, 1)); }
+  .face[data-sides='1'] .face-foot > .face-cell b { font-size: calc(3.2 * var(--u) * var(--f-info-scale) * var(--col-k, 1) * var(--s, 1)); }
+  /* 상금 목록: 칸 하나에 등수마다 한 줄. 글자 크기는 줄 수에 맞춘다 (열두 줄까지 한 칸에 들어가게) */
+  .face[data-sides='1'] .face-pay { flex: 1000 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: calc(1.4 * var(--u) * var(--col-k, 1)) calc(1.5 * var(--u)); background: var(--f-panel); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); min-width: 0; }
+  .face[data-sides='1'] .face-pay-cap { display: block; flex: none; margin-bottom: calc(0.8 * var(--u)); text-align: center; font-size: calc(1.45 * var(--u)); color: var(--f-muted); letter-spacing: 0.22em; font-weight: 600; }
+  .face[data-sides='1'] .face-pay .face-cell { flex: none; justify-content: space-between; align-items: baseline; gap: calc(1 * var(--u)); padding: 0.3em 0; background: none; border-radius: 0; box-shadow: none; font-size: calc(min(2.6, 22 / var(--pay-n, 1)) * var(--u) * var(--col-k, 1)); }
+  /* 빛 번짐 효과는 줄마다가 아니라 목록 칸 전체에 한 번만 */
+  .face[data-anim='glow'][data-sides='1'] .face-pay { box-shadow: 0 0 calc(2 * var(--u)) var(--f-glow-soft); }
+  .face[data-sides='1'] .face-pay .face-cell span { font-size: calc(0.62em * var(--s, 1)); }
+  /* 줄에 꼭 맞는 글자는 1px 이 안 되는 차이로 말줄임표(…)가 생길 수 있어, 상금 글자는 말줄임표를 쓰지 않는다 (길면 useFit 이 줄인다) */
+  .face[data-sides='1'] .face-pay .face-cell b { font-size: calc(1em * var(--s, 1)); text-align: right; text-overflow: clip; }
+  /* 옆 칸이 없는 가로 한 줄: 여섯 칸이 넘으면 ClockFace 가 넣는 --row-k 만큼 글자를 고르게 줄인다 (칸마다 따로 줄어 들쭉날쭉해지지 않게) */
+  .face[data-sides='0'] .face-in > .face-foot > .face-cell span { font-size: calc(1.45 * var(--u) * var(--f-info-scale) * var(--row-k, 1) * var(--s, 1)); }
+  .face[data-sides='0'] .face-in > .face-foot > .face-cell[data-closed] span { font-size: calc(1.6 * var(--u) * var(--f-info-scale) * var(--row-k, 1) * var(--s, 1)); }
+  .face[data-sides='0'] .face-in > .face-foot > .face-cell b { font-size: calc(2.9 * var(--u) * var(--f-info-scale) * var(--row-k, 1) * var(--s, 1)); }
   /* sidebar: 아랫줄 정보를 오른쪽 세로줄로. 아랫줄이 없을 때(작은 칸·종료·브레이크 영상)는 기본 모양 그대로다. */
   .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) {
     --fit: 62cqw;
@@ -107,9 +163,13 @@
     grid-template-rows: auto minmax(0, 1fr);
   }
   .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-head { grid-column: 1 / -1; }
+  /* 상금 줄은 맨 아래에 가로로 길게 */
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-pay { grid-column: 1 / -1; }
   .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); }
-  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell { justify-content: center; }
-  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell b { font-size: calc(3.4 * var(--u) * var(--f-info-scale) * var(--s, 1)); }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell { justify-content: center; gap: calc(0.4 * var(--u) * var(--col-k, 1)); padding: calc(0.9 * var(--u) * var(--col-k, 1)) calc(1 * var(--u)); }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell span { font-size: calc(1.45 * var(--u) * var(--f-info-scale) * var(--col-k, 1) * var(--s, 1)); }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell[data-closed] span { font-size: calc(1.6 * var(--u) * var(--f-info-scale) * var(--col-k, 1) * var(--s, 1)); }
+  .face[data-layout='sidebar'][data-compact='0'] .face-in:has(> .face-foot) > .face-foot .face-cell b { font-size: calc(3.4 * var(--u) * var(--f-info-scale) * var(--col-k, 1) * var(--s, 1)); }
   /* lower: 클락을 아래 띠로 내리고 위는 배경(이미지)을 넓게 보여 준다 */
   .face[data-layout='lower'] .face-in { --fit: 46cqw; }
   .face[data-layout='lower'] .face-main { flex: none; margin-top: auto; flex-direction: row; align-items: stretch; }
@@ -158,10 +218,10 @@
 
 /* ── 브레이크 영상: 영상을 크게, 클락은 아래 띠로 ── */
 .face-media { flex: 1; min-height: 0; border-radius: calc(var(--f-radius) * 0.8 * var(--u)); overflow: hidden; background: #000; position: relative; }
-.face-strip { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); padding: calc(0.8 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border: calc(var(--f-border-w) * 0.14 * var(--u)) solid var(--f-border); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); }
+.face-strip { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); padding: calc(0.8 * var(--u)) calc(2 * var(--u)); background: var(--f-panel); border-radius: calc(var(--f-radius) * 0.8 * var(--u)); }
 .face-strip .face-level { font-size: calc(3 * var(--u)); }
 .face-strip .face-timer { --size: calc(7 * var(--u)); }
-.face-strip .face-cell { background: none; border: 0; padding: 0; }
+.face-strip .face-cell { background: none; padding: 0; }
 
 /* ── 작은 칸 (멀티뷰) : 부가 정보를 줄인다 ── */
 .face[data-compact='1'] .face-foot { display: none; }
@@ -177,8 +237,10 @@
   .face:is([data-layout='split'], [data-layout='mirror']) .face-main { flex-direction: column; }
   .face:is([data-layout='split'], [data-layout='mirror']) .face-blinds { font-size: min(var(--size), calc(84cqw / var(--bw))); }
   .face-foot { grid-auto-flow: row; }
-  .face-foot .face-cell[data-wide] { grid-column: auto; }
   .face-cell { flex-direction: row; justify-content: space-between; padding: calc(1 * var(--u)) calc(2 * var(--u)); }
+  .face-pay { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .face-pay[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+  .face-pay .face-cell { justify-content: space-between; padding: calc(0.8 * var(--u)) calc(1.6 * var(--u)); }
   .face-strip { flex-wrap: wrap; gap: calc(1.5 * var(--u)); }
   .face-alert { min-width: 80cqw; flex-direction: column; align-items: center; }
   .face-alert b { font-size: calc(4.2 * var(--u)); white-space: normal; }

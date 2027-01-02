@@ -8,11 +8,12 @@ import { LiveNote } from '../../components/status'
 import { Emblem, SectionTitle, Ticker } from '../../components/Brand'
 import { FavoriteButton } from '../../components/Favorite'
 import { Button, EmptyState, ErrorNote, Input, Select, cx } from '../../components/ui'
-import { prizeOf, useClockFeed, useStatuses } from '../../data/hooks'
+import { prizeOf, useClockFeed, useClockView, useRegistration, useServerMinute, useStatuses } from '../../data/hooks'
 import { seoulDate } from '../../data/promos'
 import { lobbySource } from '../../data/sources'
 import type { ClockData, Promo, PublicStore } from '../../data/types'
-import { formatPrize, formatPrizeShort, type PrizeView } from '../../engine/prize'
+import { formatClock } from '../../engine/clock'
+import { rankOverlays, type PrizeView } from '../../engine/prize'
 import { regionList, regionOf } from '../../engine/region'
 import { useFavorites } from '../../lib/favorites'
 import { serverNow } from '../../lib/server-time'
@@ -29,6 +30,9 @@ const FILTERS: { id: StatusFilter; label: string }[] = [
   { id: 'break', label: '브레이크' },
   { id: 'scheduled', label: '예정' },
 ]
+
+/** 오버레이 순위에서 처음에 보여 주는 수 */
+const OVERLAY_FOLD = 6
 
 /** 처음에 보여 주는 포스터 수 (휴대폰 3칸 × 2줄, 넓은 화면 6칸 × 1줄) */
 const PROMO_FOLD = 6
@@ -70,32 +74,46 @@ function StorePromos({ store, promos }: { store: PublicStore; promos: Promo[] })
   )
 }
 
-/** 오버레이가 난 게임 한 장: 개런티에 얼마나 모였고 얼마가 모자라는지 */
-function OverlayCard({ clock, prize }: { clock: ClockData; prize: PrizeView }) {
-  const filled = prize.pool ? Math.min(1, (prize.collected ?? 0) / prize.pool) : 0
+/**
+ * 오버레이 순위의 한 장: 몇 위인지, 개런티에서 몇 퍼센트가 모자라는지, 아직 참가할 수 있는지.
+ * 금액(모자라는 금액·모인 금액·개런티)은 적지 않는다 (사용자 결정, 2027-01-02: 퍼센트로만, 한눈에 보이게).
+ */
+function OverlayCard({ clock, prize, rank }: { clock: ClockData; prize: PrizeView; rank: number }) {
+  const v = useClockView(clock)
+  const reg = useRegistration(clock, v)
+  const scheduled = v.status === 'scheduled'
+  // 지금 가도 참가할 수 있는지
+  const regText = !reg ? (scheduled ? '시작 전' : '')
+    : reg.closed ? '레지 마감'
+    : scheduled ? `시작 전 · 레지 ${reg.point.replace(' 종료', '')} 까지`
+    : `레지 마감까지 ${formatClock(reg.remainingMs)}`
+  const open = !reg?.closed
   return (
     <Link
       to={`/c/${clock.id}`}
-      className="oh-card block min-w-0 p-4 transition-transform duration-150 hover:-translate-y-0.5"
-      aria-label={`${clock.store.name} ${clock.name} 오버레이 ${formatPrize(prize.overlay, prize.unit)}`}
+      className="oh-card flex min-w-0 items-center gap-3 p-4 transition-transform duration-150 hover:-translate-y-0.5"
+      aria-label={`오버레이 ${rank}위 ${clock.store.name} ${clock.name} 오버레이 ${prize.overlayPercent}%${regText ? ` ${regText}` : ''}`}
       data-testid="overlay-card"
+      data-rank={rank}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-ink-300">{clock.store.name}</p>
-          <h3 className="truncate text-base font-extrabold text-white">{clock.name}</h3>
-        </div>
-        <span className="oh-tag oh-wobble-3 flex-none text-[11px]">OVERLAY</span>
+      <span
+        className={cx(
+          'oh-wobble-3 flex size-10 flex-none items-center justify-center border-2 border-[color:var(--line)] font-num text-lg leading-none font-black tabular-nums',
+          rank === 1 ? 'bg-gold-400 text-night' : rank <= 3 ? 'bg-grape-500 text-paper' : 'bg-ink-800 text-ink-100',
+        )}
+        data-testid="overlay-rank"
+      >
+        {rank}<span className="ml-px text-[10px] font-bold">위</span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-semibold text-ink-300">{clock.store.name}</p>
+        <h3 className="truncate text-base font-extrabold text-white">{clock.name}</h3>
+        {regText && <p className={cx('mt-0.5 truncate font-num text-xs', open ? 'text-gold-300' : 'text-ink-400')} data-testid="overlay-reg">{regText}</p>}
       </div>
-      <p className="mt-2 font-num text-3xl leading-none font-bold tabular-nums text-gold-300" data-testid="overlay-amount">{formatPrizeShort(prize.overlay, prize.unit)}</p>
-      <div className="mt-3 h-2.5 overflow-hidden rounded-full border-2 border-[color:var(--line)] bg-ink-900" aria-hidden="true">
-        <div className="h-full bg-gold-400" style={{ width: `${(filled * 100).toFixed(1)}%` }} />
+      <div className="flex-none text-right">
+        <p className="font-num text-4xl leading-none font-bold tabular-nums text-gold-300" data-testid="overlay-percent">{prize.overlayPercent}%</p>
+        <p className="mt-1 text-[11px] font-bold tracking-wide text-ink-300">OVERLAY</p>
       </div>
-      <p className="mt-1.5 flex justify-between gap-2 font-num text-xs text-ink-300">
-        <span>모인 금액 {formatPrizeShort(prize.collected ?? 0, prize.unit)}</span>
-        <span>GTD {formatPrizeShort(prize.pool ?? 0, prize.unit)}</span>
-      </p>
-      {prize.entries !== null && <p className="mt-0.5 text-xs text-ink-400">엔트리 {prize.entries}{prize.tracking ? ` · 남은 ${prize.left}명` : ''}</p>}
     </Link>
   )
 }
@@ -134,6 +152,7 @@ export default function Lobby() {
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [storeId, setStoreId] = useState('')
   const [allPromos, setAllPromos] = useState(false)
+  const [allOverlays, setAllOverlays] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const statuses = useStatuses(feed.clocks)
   useEffect(() => trackView('lobby'), [])
@@ -155,6 +174,8 @@ export default function Lobby() {
   }, [storeId, stores])
 
   // 화면을 열어 둔 사이 기간이 끝난 것은 뺀다 (서버는 읽는 순간의 날짜로 골라 준다)
+  // 1분마다 다시 그린다: 자정을 넘기거나 시작 시각이 가까워진 게임이 목록과 순위에 같은 순간 기준으로 들고 난다
+  const minute = useServerMinute()
   const nowMs = serverNow()
   const today = seoulDate(nowMs)
   const livePromos = useMemo(
@@ -194,22 +215,30 @@ export default function Lobby() {
       .filter((g) => (q === '' && filter === 'all' ? true : g.clocks.length > 0 || (g.storeHit && filter === 'all')))
       // 즐겨찾는 매장을 맨 위로, 그다음 게임이 있는 매장
       .sort((a, b) => Number(favorites.includes(b.store.id)) - Number(favorites.includes(a.store.id)) || Number(b.clocks.length > 0) - Number(a.clocks.length > 0))
-  }, [stores, feed.clocks, statuses, filter, inScope, q, favorites, today])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stores, feed.clocks, statuses, filter, inScope, q, favorites, today, minute])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 오버레이가 난 게임: 아직 끝나지 않은 것만, 게임마다 한 번(테이블이 여러 개여도), 개런티 대비 모자란 비율이 큰 순서로
+  // 오버레이 순위: 오늘의 게임 중 아직 끝나지 않은 것만, 게임마다 한 번(테이블이 여러 개여도). 개런티에서 모자라는 퍼센트가 큰 순서.
+  // 내일 이후의 게임은 넣지 않는다 (매주 반복하는 게임이 며칠 치씩 "100%"로 순위를 채우지 않게. 매장별 목록과 같은 기준)
   const overlays = useMemo(() => {
     const seen = new Set<string>()
-    const list: { clock: ClockData; prize: PrizeView; ratio: number }[] = []
+    const list: { clock: ClockData; prize: PrizeView }[] = []
     for (const c of feed.clocks) {
       if (seen.has(c.tournament_id) || statuses.get(c.id) === 'finished') continue
       if (!inScope(c.store_id)) continue
+      if (!listedToday({ start_ms: c.start_ms, event_date: c.event_date, status: statuses.get(c.id) ?? 'scheduled' }, nowMs)) continue
       const prize = prizeOf(c)
       if (prize.overlay <= 0 || !prize.pool) continue
       seen.add(c.tournament_id)
-      list.push({ clock: c, prize, ratio: prize.overlay / prize.pool })
+      list.push({ clock: c, prize })
     }
-    return list.sort((a, b) => b.ratio - a.ratio || b.prize.overlay - a.prize.overlay).slice(0, 12)
-  }, [feed.clocks, statuses, inScope])
+    // 퍼센트가 똑같으면(엔트리가 없는 게임들의 100% 등): 이미 시작한 게임 먼저, 그다음 시작 시각이 이른 순, 이름순.
+    // 받아 온 차례에 따라 카드 자리가 바뀌거나, 시작 전 게임들이 진행 중인 게임을 "전체 보기" 아래로 밀지 않게 한다
+    const started = (c: ClockData) => ((statuses.get(c.id) ?? 'scheduled') === 'scheduled' ? 1 : 0)
+    return rankOverlays(list, (a, b) =>
+      started(a.clock) - started(b.clock)
+      || (a.clock.start_ms ?? Infinity) - (b.clock.start_ms ?? Infinity)
+      || a.clock.name.localeCompare(b.clock.name, 'ko'))
+  }, [feed.clocks, statuses, inScope, today, minute])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const liveCount = feed.clocks.filter((c) => {
     const s = statuses.get(c.id)
@@ -275,13 +304,22 @@ export default function Lobby() {
 
       {overlays.length > 0 && query.trim() === '' && (
         <section className="mb-8" aria-labelledby="lobby-overlays" data-testid="overlay-section">
-          <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <SectionTitle id="lobby-overlays" count={overlays.length}>오버레이 게임</SectionTitle>
-            <p className="text-xs text-ink-300">개런티보다 모인 금액이 적은 게임입니다. 모자라는 만큼 매장이 채웁니다.</p>
+          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <SectionTitle id="lobby-overlays" count={overlays.length}>오버레이 순위</SectionTitle>
+            <p className="min-w-0 flex-1 basis-56 text-xs text-ink-300">개런티를 아직 다 채우지 못한 오늘의 게임입니다. 숫자는 개런티에서 모자라는 비율이고, 모자라는 만큼 매장이 채웁니다.</p>
           </div>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {overlays.map((o) => <li key={o.clock.tournament_id} className="min-w-0"><OverlayCard clock={o.clock} prize={o.prize} /></li>)}
-          </ul>
+          <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(allOverlays ? overlays : overlays.slice(0, OVERLAY_FOLD)).map((o) => (
+              <li key={o.clock.tournament_id} className="min-w-0"><OverlayCard clock={o.clock} prize={o.prize} rank={o.rank} /></li>
+            ))}
+          </ol>
+          {overlays.length > OVERLAY_FOLD && (
+            <div className="mt-3 text-center">
+              <button type="button" className="text-sm font-semibold text-gold-300 hover:underline" aria-expanded={allOverlays} onClick={() => setAllOverlays((x) => !x)} data-testid="overlay-more">
+                {allOverlays ? '접기' : `${overlays.length}개 전체 보기 ›`}
+              </button>
+            </div>
+          )}
         </section>
       )}
 

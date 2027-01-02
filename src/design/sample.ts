@@ -63,7 +63,8 @@ export function sampleClock(store: StoreBrief, scene: SceneId, name = 'MAIN EVEN
     addon_chips: null,
     buy_in: 50000,
     addon_price: null,
-    guarantee: 3000000,
+    // 개런티가 모인 금액(64 × 50,000)보다 커서 오버레이 칸도 미리보기에 나온다
+    guarantee: 5000000,
     prize_unit: '',
     payouts: [50, 30, 20],
     reg_close_level: 3,

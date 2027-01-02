@@ -226,7 +226,8 @@ describe('디자인 관리', () => {
       }
       const blocks = el.querySelectorAll('.face-main > .face-block')
       const f = el.getBoundingClientRect()
-      return { timer: box(blocks[0])!, blinds: box(blocks[1])!, foot: box(el.querySelector('.face-foot'))!, height: f.height, width: f.width }
+      // 양옆 칸 배치에서는 부가 정보가 왼쪽 칸(.face-foot-l)과 오른쪽 칸으로 나뉜다. 오른쪽 칸을 본다
+      return { timer: box(blocks[0])!, blinds: box(blocks[1])!, foot: box(el.querySelector('.face-foot:not(.face-foot-l)'))!, height: f.height, width: f.width }
     })
     expect((await command('start')).ok).toBe(true)
     await expect.poll(() => face(page).getAttribute('data-state')).toBe('running')
@@ -255,9 +256,10 @@ describe('디자인 관리', () => {
         if (id === 'blinds') expect(b.timer.y, where).toBeGreaterThanOrEqual(b.blinds.bottom - 1)
         if (id === 'split' || id === 'lower') expect(b.blinds.x, where).toBeGreaterThanOrEqual(b.timer.right - 1)
         if (id === 'mirror') expect(b.timer.x, where).toBeGreaterThanOrEqual(b.blinds.right - 1)
-        if (id === 'sidebar') {
+        if (id === 'sidebar' || id === 'center' || id === 'focus' || id === 'blinds') {
+          // 부가 정보는 아래가 아니라 옆 칸에 (center·focus·blinds 는 양옆 칸, sidebar 는 오른쪽 칸)
           expect(b.foot.x, where).toBeGreaterThanOrEqual(Math.max(b.timer.right, b.blinds.right) - 1)
-          expect(b.foot.y, where).toBeLessThan(b.timer.bottom)
+          expect(b.foot.y, where).toBeLessThan(Math.max(b.timer.bottom, b.blinds.bottom))
         } else {
           expect(b.foot.y, where).toBeGreaterThanOrEqual(Math.max(b.timer.bottom, b.blinds.bottom) - 1)
         }

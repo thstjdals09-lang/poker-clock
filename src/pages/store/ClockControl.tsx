@@ -321,7 +321,7 @@ function CountPad({ clock }: { clock: ClockData }) {
   if (prize.avgStack !== null) stats.push({ id: 'avg', label: '평균 스택', value: formatChips(prize.avgStack) })
   if (prize.totalChips !== null) stats.push({ id: 'chips', label: '전체 칩', value: formatChips(prize.totalChips) })
   if (prize.pool !== null) stats.push({ id: 'pool', label: prize.collected === null ? '개런티' : '프라이즈 풀', value: formatPrize(prize.pool, prize.unit) })
-  if (prize.overlay > 0) stats.push({ id: 'overlay', label: '오버레이', value: formatPrize(prize.overlay, prize.unit), hot: true })
+  if (prize.overlay > 0) stats.push({ id: 'overlay', label: '오버레이', value: `${prize.overlayPercent}% · ${formatPrize(prize.overlay, prize.unit)}`, hot: true })
 
   const step = 'grid size-10 flex-none place-items-center rounded-xl border-2 border-[color:var(--line-soft)] bg-ink-850 font-num text-lg font-bold text-ink-100 hover:bg-ink-700 disabled:opacity-30'
   return (
@@ -352,12 +352,12 @@ function CountPad({ clock }: { clock: ClockData }) {
           ))}
         </dl>
       )}
-      {prize.places.length > 0 && (
+      {prize.awards.length > 0 && (
         <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t-2 border-ink-700 pt-3 text-sm sm:grid-cols-3" data-testid="payout-list">
-          {prize.places.map((p) => (
-            <li key={p.place} className="flex items-baseline justify-between gap-2">
-              <span className="font-num text-xs font-semibold text-ink-300">{placeLabel(p.place)}</span>
-              <span className="truncate font-num font-semibold tabular-nums text-ink-100">{formatPrize(p.amount, prize.unit)}</span>
+          {prize.awards.map((a) => (
+            <li key={a.place} className="flex items-baseline justify-between gap-2">
+              <span className="font-num text-xs font-semibold text-ink-300">{placeLabel(a.place)}</span>
+              <span className="min-w-0 text-right font-num font-semibold tabular-nums text-ink-100 [overflow-wrap:anywhere]">{a.text}</span>
             </li>
           ))}
         </ol>

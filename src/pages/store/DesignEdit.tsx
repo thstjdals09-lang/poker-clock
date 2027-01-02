@@ -16,6 +16,14 @@ import {
 import { SCENES, sampleClock, type SceneId } from '../../design/sample'
 import { unwrap, userError } from '../../lib/api'
 import { assetUrl, staff } from '../../lib/supabase'
+import { InfoPlacer } from './InfoPlacement'
+
+/** 편집기의 탭: 모양(색·글꼴·배치)과 정보 배치(어떤 정보를 어디에 보여 줄지) */
+const TABS = [
+  { id: 'look', label: '모양' },
+  { id: 'info', label: '정보 배치' },
+] as const
+type TabId = (typeof TABS)[number]['id']
 
 const BG_LABEL: Record<BgMode, string> = { solid: '한 가지 색', linear: '두 색 (비스듬히)', radial: '두 색 (가운데에서 퍼짐)' }
 
@@ -96,6 +104,7 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
   const [saved, setSaved] = useState(() => (fresh ? '' : JSON.stringify([initial, initialName ?? ''])))
   const [scene, setScene] = useState<SceneId>('running')
   const [tall, setTall] = useState(false)
+  const [tab, setTab] = useState<TabId>('look')
   const [run, busy] = useAction()
   const fileRef = useRef<HTMLInputElement>(null)
   /** 이 화면에서 올렸지만 아직 저장하지 않은 배경 이미지 */
@@ -129,8 +138,9 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
 
   const applyTemplate = async (id: TemplateId) => {
     if (id === config.template && !dirty) return
-    const sure = await feedback.confirm({ title: '템플릿을 적용할까요?', body: '색·글꼴·배치가 템플릿의 값으로 바뀝니다. 배경 이미지는 그대로 둡니다.', confirmLabel: '적용' })
-    if (sure) setConfig((c) => ({ ...templateConfig(id), bgImage: c.bgImage, bgDim: c.bgDim }))
+    const sure = await feedback.confirm({ title: '템플릿을 적용할까요?', body: '색·글꼴·배치가 템플릿의 값으로 바뀝니다. 배경 이미지와 정보 배치는 그대로 둡니다.', confirmLabel: '적용' })
+    // 정보 배치는 매장이 직접 놓은 것이라 템플릿을 바꿔도 그대로 둔다
+    if (sure) setConfig((c) => ({ ...templateConfig(id), bgImage: c.bgImage, bgDim: c.bgDim, infoLeft: c.infoLeft, infoRight: c.infoRight }))
   }
 
   const pickImage = (file: File | undefined) => run(async () => {
@@ -220,6 +230,55 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
             </div>
           </Section>
 
+          <div role="tablist" aria-label="편집할 내용" className="flex gap-1.5 rounded-2xl border-2 border-ink-700 bg-ink-900 p-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`design-tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={tab === t.id ? `design-panel-${t.id}` : undefined}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                onKeyDown={(e) => {
+                  // 탭 사이는 좌우 화살표로 옮긴다
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                  e.preventDefault()
+                  const at = TABS.findIndex((x) => x.id === t.id)
+                  const next = TABS[(at + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
+                  setTab(next)
+                  document.getElementById(`design-tab-${next}`)?.focus()
+                }}
+                className={cx('flex-1 rounded-xl px-3 py-2 text-sm font-semibold', tab === t.id ? 'border-2 border-[color:var(--line)] bg-gold-400 text-night' : 'text-ink-200 hover:bg-ink-800 hover:text-white')}
+                data-testid={`design-tab-${t.id}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'info' && (
+            <div role="tabpanel" id="design-panel-info" aria-labelledby="design-tab-info" className="space-y-4">
+              <InfoPlacer
+                value={{ left: config.infoLeft, right: config.infoRight }}
+                layout={config.layout}
+                onChange={(next) => setConfig((c) => ({ ...c, infoLeft: next.left, infoRight: next.right }))}
+              />
+              <Section title="그 밖의 표시 항목">
+                <Toggle checked={config.showNext} onChange={(v) => set('showNext', v)} label="다음 레벨" />
+                <Toggle checked={config.showAnte} onChange={(v) => set('showAnte', v)} label="ANTE" />
+                <Toggle checked={config.showProgress} onChange={(v) => set('showProgress', v)} label="레벨 진행 막대" />
+                <Toggle checked={config.showStore} onChange={(v) => set('showStore', v)} label="매장 이름" />
+                <Toggle checked={config.showLogo} onChange={(v) => set('showLogo', v)} label="로고" hint="게임 로고가 없으면 매장 로고를 씁니다." />
+                <Toggle checked={config.showWallClock} onChange={(v) => set('showWallClock', v)} label="현재 시각" />
+                <Toggle checked={config.showAlerts} onChange={(v) => set('showAlerts', v)} label="알림 띠" hint="레벨이 바뀌거나 브레이크가 시작·종료될 때 화면 위에 잠깐 보여 줍니다." />
+              </Section>
+            </div>
+          )}
+
+          {tab === 'look' && (
+          <div role="tabpanel" id="design-panel-look" aria-labelledby="design-tab-look" className="space-y-4">
           <Section title="배치와 효과">
             <div className="sm:col-span-2">
               <span className="mb-1.5 block text-sm font-medium text-ink-200">배치 <span className="font-normal text-ink-400">— 샘플을 눌러 고르세요. 지금 고친 색과 글꼴 그대로 보여 줍니다.</span></span>
@@ -315,27 +374,13 @@ function Editor({ title, back, initialName, initial, previewName, fresh, onSave,
             <ColorField label="브레이크" value={config.breakColor} onChange={(v) => set('breakColor', v)} />
           </Section>
 
-          <Section title="블록과 테두리">
+          <Section title="블록">
             <ColorField label="블록 색" value={config.panelColor} onChange={(v) => set('panelColor', v)} />
             <Slider label="블록 진하기" value={config.panelOpacity} min={0} max={1} step={0.05} onChange={(v) => set('panelOpacity', v)} format={percent} />
-            <ColorField label="테두리 색" value={config.borderColor} onChange={(v) => set('borderColor', v)} />
-            <Slider label="테두리 두께" value={config.borderWidth} min={0} max={6} step={1} onChange={(v) => set('borderWidth', v)} format={(v) => (v === 0 ? '없음' : String(v))} />
             <Slider label="모서리 둥글기" value={config.radius} min={0} max={6} step={0.5} onChange={(v) => set('radius', v)} />
           </Section>
-
-          <Section title="표시 항목">
-            <Toggle checked={config.showStore} onChange={(v) => set('showStore', v)} label="매장 이름" />
-            <Toggle checked={config.showLogo} onChange={(v) => set('showLogo', v)} label="로고" hint="게임 로고가 없으면 매장 로고를 씁니다." />
-            <Toggle checked={config.showAnte} onChange={(v) => set('showAnte', v)} label="ANTE" />
-            <Toggle checked={config.showProgress} onChange={(v) => set('showProgress', v)} label="레벨 진행 막대" />
-            <Toggle checked={config.showNext} onChange={(v) => set('showNext', v)} label="다음 레벨" />
-            <Toggle checked={config.showNextBreak} onChange={(v) => set('showNextBreak', v)} label="다음 브레이크까지" />
-            <Toggle checked={config.showReg} onChange={(v) => set('showReg', v)} label="레지 마감까지" hint="게임에 레지 마감 레벨을 정했을 때만 나옵니다." />
-            <Toggle checked={config.showInfo} onChange={(v) => set('showInfo', v)} label="인원·칩 (엔트리, 남은 인원, 평균 스택)" />
-            <Toggle checked={config.showPrize} onChange={(v) => set('showPrize', v)} label="프라이즈·입상 금액" hint="게임에 바이인이나 개런티를 넣었을 때만 나옵니다." />
-            <Toggle checked={config.showWallClock} onChange={(v) => set('showWallClock', v)} label="현재 시각" />
-            <Toggle checked={config.showAlerts} onChange={(v) => set('showAlerts', v)} label="알림 띠" hint="레벨이 바뀌거나 브레이크가 시작·종료될 때 화면 위에 잠깐 보여 줍니다." />
-          </Section>
+          </div>
+          )}
         </div>
       </div>
 

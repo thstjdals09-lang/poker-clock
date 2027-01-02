@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { deriveClock, publicStatus, type ClockState, type ClockView, type PublicStatus } from '../engine/clock'
-import { derivePrize, sanitizePayouts, type PrizeView } from '../engine/prize'
+import { derivePrize, sanitizeLabels, sanitizePayouts, type PrizeView } from '../engine/prize'
 import { deriveRegistration, type RegView } from '../engine/registration'
 import { messageOf } from '../lib/api'
 import { listenTopic } from '../lib/realtime-hub'
@@ -77,6 +77,11 @@ export function useStatuses(clocks: ClockData[]): Map<string, PublicStatus> {
     const list = key.split(',') as PublicStatus[]
     return new Map(clocks.map((c, i) => [c.id, list[i]]))
   }, [clocks, key])
+}
+
+/** 1분마다 바뀌는 값. 날짜가 넘어가거나 시작 시각이 가까워졌을 때 목록을 다시 고르게 하는 데 쓴다 */
+export function useServerMinute(): number {
+  return useSyncExternalStore(subscribeTick, () => Math.floor(tickNow() / 60000))
 }
 
 /** 1초마다 갱신되는 서버 시각 (현재 시각 표시 등) */
@@ -167,7 +172,7 @@ export function prizeOf(clock: ClockData): PrizeView {
     entries: clock.entries, busts: clock.busts ?? 0, addons: clock.addons ?? 0,
     starting_chips: clock.starting_chips, addon_chips: clock.addon_chips ?? null,
     buy_in: clock.buy_in ?? null, addon_price: clock.addon_price ?? null, guarantee: clock.guarantee ?? null,
-    prize_unit: clock.prize_unit ?? '', payouts: sanitizePayouts(clock.payouts),
+    prize_unit: clock.prize_unit ?? '', payouts: sanitizePayouts(clock.payouts), prize_labels: sanitizeLabels(clock.prize_labels),
   })
 }
 
@@ -176,6 +181,6 @@ export function usePrize(clock: ClockData): PrizeView {
     () => prizeOf(clock),
     // 숫자 몇 개만 본다 (클락 객체는 상태가 바뀔 때마다 새로 만들어진다)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clock.entries, clock.busts, clock.addons, clock.starting_chips, clock.addon_chips, clock.buy_in, clock.addon_price, clock.guarantee, clock.prize_unit, JSON.stringify(clock.payouts ?? [])],
+    [clock.entries, clock.busts, clock.addons, clock.starting_chips, clock.addon_chips, clock.buy_in, clock.addon_price, clock.guarantee, clock.prize_unit, JSON.stringify(clock.payouts ?? []), JSON.stringify(clock.prize_labels ?? [])],
   )
 }

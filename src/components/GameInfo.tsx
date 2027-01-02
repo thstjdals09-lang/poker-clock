@@ -25,7 +25,7 @@ export function GameInfo({ clock, onClose }: { clock: ClockData; onClose(): void
   if (clock.buy_in !== null && clock.buy_in > 0) stats.push({ id: 'buyin', label: '바이인', value: formatPrize(clock.buy_in, prize.unit) })
   if (clock.guarantee !== null && clock.guarantee > 0) stats.push({ id: 'gtd', label: '개런티', value: formatPrize(clock.guarantee, prize.unit) })
   if (prize.pool !== null && prize.collected !== null) stats.push({ id: 'pool', label: '프라이즈 풀', value: formatPrize(prize.pool, prize.unit) })
-  if (prize.overlay > 0) stats.push({ id: 'overlay', label: '오버레이', value: formatPrize(prize.overlay, prize.unit), hot: true })
+  if (prize.overlay > 0) stats.push({ id: 'overlay', label: '오버레이', value: `${prize.overlayPercent}%`, hot: true })
 
   // 스트럭쳐 표를 그림 한 장으로 그려 저장하거나 인쇄한다
   const [run, busy] = useAction()
@@ -60,21 +60,21 @@ export function GameInfo({ clock, onClose }: { clock: ClockData; onClose(): void
           </dl>
         )}
 
-        {prize.places.length > 0 && (
+        {prize.awards.length > 0 && (
           <section className="mt-5">
-            <h3 className="mb-2 text-sm font-bold text-white">입상 금액</h3>
+            <h3 className="mb-2 text-sm font-bold text-white">{prize.written ? '입상 상금' : '입상 금액'}</h3>
             <table className="w-full text-sm" data-testid="info-payouts">
               <tbody className="divide-y divide-ink-700">
-                {prize.places.map((p) => (
-                  <tr key={p.place}>
-                    <th scope="row" className="w-14 py-1.5 text-left font-num font-semibold text-ink-300">{placeLabel(p.place)}</th>
-                    <td className="py-1.5 font-num font-semibold tabular-nums text-white">{formatPrize(p.amount, prize.unit)}</td>
-                    <td className="w-16 py-1.5 text-right font-num text-xs text-ink-300">{p.pct}%</td>
+                {prize.awards.map((a, i) => (
+                  <tr key={a.place}>
+                    <th scope="row" className="w-14 py-1.5 text-left font-num font-semibold text-ink-300">{placeLabel(a.place)}</th>
+                    <td className="py-1.5 font-num font-semibold tabular-nums text-white [overflow-wrap:anywhere]">{a.text}</td>
+                    {!prize.written && <td className="w-16 py-1.5 text-right font-num text-xs text-ink-300">{prize.places[i]?.pct}%</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
-            {prize.overlay > 0 && <p className="mt-1.5 text-xs text-ink-400">엔트리가 늘어 개런티를 넘으면 금액이 함께 늘어납니다.</p>}
+            {!prize.written && prize.overlay > 0 && <p className="mt-1.5 text-xs text-ink-400">엔트리가 늘어 개런티를 넘으면 금액이 함께 늘어납니다.</p>}
           </section>
         )}
 
